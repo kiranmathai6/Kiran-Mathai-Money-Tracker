@@ -126,7 +126,7 @@ test('payday prompt, fixed loan tracker and joint savings', async ({ page }) => 
   await page.locator('input[type=date]').fill('2026-12-17');
   await page.getByRole('button', { name: 'Continue' }).click();
   // loan: 5,000 total, 500 already repaid (not taken from the balance), 600 a month from the 20th
-  await page.getByPlaceholder('e.g. Loan from family').fill('Family loan');
+  await page.getByPlaceholder('e.g. Student loan').fill('Family loan');
   const money = page.locator('input.input.num');
   await money.nth(0).fill('5000');
   await money.nth(1).fill('500');
