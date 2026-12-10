@@ -1,0 +1,21 @@
+{
+  "name": "Mathai Money",
+  "short_name": "Money",
+  "description": "Safe to spend, automatic pay and bills, budgets and forecasts.",
+  "start_url": "./#/home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f5f3",
+  "theme_color": "#f5f5f3",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Add transaction", "url": "./#/activity?add=1" },
+    { "name": "Insights", "url": "./#/insights" }
+  ]
+}
