@@ -5,34 +5,36 @@
    ============================================================ */
 :root {
   --font: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --bg: #f7f5fb;
+  --bg: #f5f5f3;
   --surface: #ffffff;
-  --surface-2: #faf8fd;
-  --surface-3: #f1edf8;
-  --ink: #221d35;
-  --ink-2: #5c5773;
-  --ink-3: #9791ab;
-  --line: #ebe6f3;
-  --accent: #6b6fd6;
+  --surface-2: #fafaf8;
+  --surface-3: #f0f0ed;
+  --ink: #1d1d1f;
+  --ink-2: #5f6066;
+  --ink-3: #9a9ba1;
+  --line: #e8e8e4;
+  --accent: #4b55c4;
   --accent-ink: #ffffff;
-  --accent-soft: #ecebfb;
-  --in: #2e9c78;
-  --in-soft: #e1f5ec;
-  --out: #dc5f67;
-  --out-soft: #fdecee;
-  --warn: #c98a2e;
-  --warn-soft: #fcf1de;
-  --pending: #8c74dc;
-  --pending-soft: #f1ecfd;
-  --hero-1: #dcd9fb;
-  --hero-2: #fbe1ec;
-  --hero-ink: #221d35;
-  --hero-glass: rgba(255, 255, 255, 0.55);
-  --hero-glass-line: rgba(255, 255, 255, 0.75);
+  --accent-soft: #eef0fb;
+  --in: #2f8a69;
+  --in-soft: #e9f5ef;
+  --out: #c9545b;
+  --out-soft: #fbeeee;
+  --warn: #b5802f;
+  --warn-soft: #faf2e4;
+  --pending: #7566c4;
+  --pending-soft: #f2f0fb;
+  --hero-1: #ffffff;
+  --hero-2: #ffffff;
+  --hero-bg: #ffffff;
+  --hero-border: 1px solid #e8e8e4;
+  --hero-ink: #1d1d1f;
+  --hero-glass: #f3f3f0;
+  --hero-glass-line: #e8e8e4;
   --hero-tab-on: #ffffff;
-  --hero-tab-on-ink: #221d35;
-  --hero-ring: #4fbf98;
-  --hero-ring-track: rgba(34, 29, 53, 0.1);
+  --hero-tab-on-ink: #1d1d1f;
+  --hero-ring: #2f8a69;
+  --hero-ring-track: #ecece8;
   --shadow-1: 0 1px 2px rgba(11, 18, 32, 0.05), 0 1px 1px rgba(11, 18, 32, 0.03);
   --shadow-2: 0 10px 30px -12px rgba(11, 18, 32, 0.25);
   --shadow-sheet: 0 -10px 40px rgba(11, 18, 32, 0.18);
@@ -65,6 +67,8 @@
   --pending-soft: #231c3f;
   --hero-1: #121b3a;
   --hero-2: #26206b;
+  --hero-bg: radial-gradient(120% 120% at 100% 0%, rgba(124, 116, 255, 0.45) 0%, rgba(124, 116, 255, 0) 55%), linear-gradient(160deg, #121b3a, #26206b);
+  --hero-border: 0;
   --hero-ink: #ffffff;
   --hero-glass: rgba(255, 255, 255, 0.12);
   --hero-glass-line: rgba(255, 255, 255, 0.14);
@@ -142,11 +146,9 @@ a { color: var(--accent); text-decoration: none; }
 
 /* ---------- hero ---------- */
 .hero {
-  position: relative; overflow: hidden; border-radius: 26px; padding: 22px 20px 18px; color: var(--hero-ink);
-  background: radial-gradient(120% 120% at 100% 0%, rgba(164, 156, 255, 0.45) 0%, rgba(164, 156, 255, 0) 55%),
-    radial-gradient(90% 90% at 0% 100%, rgba(120, 220, 195, 0.4) 0%, rgba(120, 220, 195, 0) 60%),
-    linear-gradient(160deg, var(--hero-1), var(--hero-2));
-  box-shadow: var(--shadow-2);
+  position: relative; overflow: hidden; border-radius: 24px; padding: 22px 20px 18px; color: var(--hero-ink);
+  background: var(--hero-bg); border: var(--hero-border);
+  box-shadow: var(--shadow-1);
 }
 .hero-label { font-size: 13px; font-weight: 650; opacity: 0.75; display: flex; align-items: center; gap: 6px; }
 .hero-amt { font-size: clamp(38px, 11vw, 52px); font-weight: 800; letter-spacing: -0.045em; line-height: 1.05; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
@@ -293,7 +295,7 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
   .sidenav .btn { margin-top: 14px; }
   .sidenav .foot { margin-top: auto; font-size: 12px; color: var(--ink-3); padding: 0 10px; }
 }
-.logo { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #8d8ff0, #6fcdb4); font-weight: 800; font-size: 15px; }
+.logo { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: #fff; background: var(--accent); font-weight: 800; font-size: 15px; }
 
 /* ---------- stats ---------- */
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -377,14 +379,14 @@ html, body { overflow-x: hidden; }
 .hero-tabs button:focus-visible { outline: 2px solid #7cf5c8; outline-offset: 1px; }
 
 .pay-prompt {
-  border-radius: 22px; padding: 18px; color: #173a2f;
-  background: radial-gradient(120% 140% at 100% 0%, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 55%), linear-gradient(135deg, #c6efdf, #cfe6f8);
-  box-shadow: var(--shadow-2);
+  border-radius: 22px; padding: 18px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--in);
+  box-shadow: var(--shadow-1);
 }
-.pp-ico { width: 40px; height: 40px; border-radius: 13px; background: rgba(255, 255, 255, 0.6); display: grid; place-items: center; flex-shrink: 0; }
+.pp-ico { width: 40px; height: 40px; border-radius: 13px; background: var(--in-soft); color: var(--in); display: grid; place-items: center; flex-shrink: 0; }
 .pp-t1 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
 .pp-t2 { font-size: 13.5px; opacity: 0.88; font-weight: 550; margin-top: 2px; }
-.pp-entry { display: flex; align-items: center; gap: 8px; margin-top: 14px; background: #fff; box-shadow: 0 1px 2px rgba(23, 58, 47, 0.08); border-radius: 15px; padding: 6px 6px 6px 14px; }
+.pp-entry { display: flex; align-items: center; gap: 8px; margin-top: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 15px; padding: 6px 6px 6px 14px; }
 .pp-entry .cur { color: #0b1220; font-size: 22px; font-weight: 800; }
 .pp-entry input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 24px; font-weight: 800; color: #0b1220; letter-spacing: -0.02em; outline: none; font-variant-numeric: tabular-nums; }
 .pp-entry input::placeholder { color: #b5bccb; }
@@ -421,5 +423,5 @@ html, body { overflow-x: hidden; }
 @media (max-width: 380px) { .loan-top { gap: 12px; } .hero-tabs button { padding: 6px 8px; } }
 
 /* dark theme keeps the deeper payday card */
-:root[data-theme='dark'] .pay-prompt { color: #fff; background: radial-gradient(120% 140% at 100% 0%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 55%), linear-gradient(135deg, #0d7a58, #0e6a78); }
+:root[data-theme='dark'] .pay-prompt { border: 0; color: #fff; background: radial-gradient(120% 140% at 100% 0%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 55%), linear-gradient(135deg, #0d7a58, #0e6a78); }
 :root[data-theme='dark'] .pp-ico { background: rgba(255, 255, 255, 0.18); }

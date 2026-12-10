@@ -281,7 +281,7 @@ export function Onboarding() {
           <p class="lead">A set amount you've agreed to pay back — e.g. a loan from family. The app records each repayment, shows your progress and stops when it's repaid.</p>
           <div class="fields">
             <Field label="Name">
-              <input class="input" value={loanName} placeholder="e.g. Loan from family" onInput={(e) => setLoanName(e.currentTarget.value)} />
+              <input class="input" value={loanName} placeholder="e.g. Student loan" onInput={(e) => setLoanName(e.currentTarget.value)} />
             </Field>
             <Field label="Total to repay">
               <MoneyInput value={loanTotal} onInput={setLoanTotal} />
