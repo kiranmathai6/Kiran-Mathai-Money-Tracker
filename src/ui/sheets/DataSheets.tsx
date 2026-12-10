@@ -3,6 +3,7 @@ import { db, today, upsert, nowIso, uid } from '../../store/store';
 import { getConf, setConf, resetClient, session, signIn, signOut, signUp, syncNow, syncState, syncError, lastSynced } from '../../store/sync';
 import { parseStatement, planImport, type ImportAction } from '../../lib/csv';
 import { activeAccounts } from '../../lib/ledger';
+import { publicKeyProblem } from '../../lib/keys';
 import { displayDate } from '../../lib/dates';
 import { money } from '../../lib/money';
 import { Icon } from '../icons';
@@ -221,9 +222,10 @@ export function CloudSheet() {
             <Field label="Publishable (anon) key" hint="Supabase → Project Settings → API. This key is safe to use in an app; your login and database security protect the data.">
               <input class="input" value={key} placeholder="eyJ… or sb_publishable_…" onInput={(e) => setKey(e.currentTarget.value.trim())} autoComplete="off" />
             </Field>
+            {key.length >= 20 && publicKeyProblem(key) && <div class="badge warn" style={{ whiteSpace: 'normal' }}>{publicKeyProblem(key)}</div>}
             <button
               class="btn primary"
-              disabled={!/^https:\/\/.+/.test(url) || key.length < 20}
+              disabled={!/^https:\/\/.+/.test(url) || key.length < 20 || !!publicKeyProblem(key)}
               onClick={() => {
                 setConf({ url, key });
                 resetClient();

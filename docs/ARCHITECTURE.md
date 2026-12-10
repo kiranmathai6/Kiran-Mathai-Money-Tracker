@@ -64,7 +64,9 @@ All rows: `(user_id, id)` primary key, `updated_at` (client), `synced_at` (serve
 ## Sync
 1. Push: upsert every row in the `dirty` set (chunks of 400). Server trigger rejects older `updated_at` (newer wins).
 2. Pull: `select * where synced_at > last_mark` per table, merged; local unsynced edits that are newer are kept.
-3. Triggers: after local edits (1.5 s debounce), on focus/online, every 2 min while visible.
+3. Triggers: after local edits (1.5 s debounce), on focus/visibility/online, every 30 s while visible, and live: a Supabase
+   realtime subscription (`postgres_changes`, RLS-filtered) pulls within ~1 s of a change on another device. Live is best-effort;
+   the other triggers guarantee it.
 
 ## Security
 - Supabase Auth login; RLS `user_id = auth.uid()` on all tables; `anon` has no table access; no DELETE grant.

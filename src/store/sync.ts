@@ -8,7 +8,7 @@
  *    its own setup — so nothing is ever created twice. Only the very first device uploads its data.
  */
 import { signal } from '@preact/signals';
-import type { SupabaseClient, Session } from '@supabase/supabase-js';
+import type { RealtimeChannel, SupabaseClient, Session } from '@supabase/supabase-js';
 import { TABLES, type BaseRow, type TableName } from '../lib/types';
 import { clearDirty, db, dirty, markAllDirty, mergeRemote, onLocalChange, resetLocal, runAutomation, seed, DEMO } from './store';
 
@@ -169,6 +169,7 @@ async function doSync() {
     syncError.value = '';
     // the cloud may have brought new schedules: create anything due locally too (ids are deterministic)
     runAutomation();
+    startLive(c, userId);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     syncError.value = msg;
@@ -225,6 +226,41 @@ async function bindToUser(c: SupabaseClient, userId: string) {
   localStorage.setItem(BOUND_KEY, userId);
 }
 
+/**
+ * Live updates: while the app is open, Supabase tells it (within a second or two) when another device
+ * changed something, and it pulls the change. Best-effort — if live updates aren't available, the app
+ * still syncs on focus, when it comes back online and every 30 seconds while open.
+ */
+let live: RealtimeChannel | null = null;
+let liveUser = '';
+let liveTimer: ReturnType<typeof setTimeout> | null = null;
+function startLive(c: SupabaseClient, userId: string) {
+  if (live && liveUser === userId) return;
+  stopLive(c);
+  liveUser = userId;
+  try {
+    let ch = c.channel(`mm-live-${userId}`);
+    for (const t of TABLES) {
+      ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: `user_id=eq.${userId}` }, () => {
+        if (liveTimer) clearTimeout(liveTimer);
+        liveTimer = setTimeout(() => void syncNow(), 400);
+      });
+    }
+    live = ch.subscribe((status) => {
+      // (re)connected: catch up on anything missed while the connection was down
+      if (status === 'SUBSCRIBED') void syncNow();
+    });
+  } catch (e) {
+    console.warn('Live updates unavailable', e);
+    live = null;
+  }
+}
+function stopLive(c: SupabaseClient | null) {
+  if (live && c) void c.removeChannel(live);
+  live = null;
+  liveUser = '';
+}
+
 let timer: ReturnType<typeof setTimeout> | null = null;
 export function startAutoSync() {
   onLocalChange(() => {
@@ -239,9 +275,11 @@ export function startAutoSync() {
         void syncNow();
       }
     });
+    // desktop: switching back to the browser window doesn't always count as "visible" again
+    window.addEventListener('focus', () => void syncNow());
     setInterval(() => {
       if (document.visibilityState === 'visible') void syncNow();
-    }, 120_000);
+    }, 30_000);
   }
 }
 
@@ -271,6 +309,7 @@ export async function signOut(force = false) {
   const c = await getClient();
   if (session.value) await syncNow();
   if (!force && dirty.value.size > 0) throw new Error(`UNSYNCED:${dirty.value.size}`);
+  stopLive(c);
   await c?.auth.signOut();
   session.value = null;
   resetLocal();

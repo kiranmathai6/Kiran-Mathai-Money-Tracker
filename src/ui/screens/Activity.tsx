@@ -41,7 +41,7 @@ export function TxnRow({ t, showDate }: { t: Txn; showDate?: boolean }) {
         {t.status === 'skipped' && <span class="badge paused">Skipped</span>}
         {t.status === 'confirmed' && t.source === 'schedule' && (
           <span class="muted" style={{ fontSize: 11, fontWeight: 650 }}>
-            <Icon name="repeat" size={11} style={{ display: 'inline', verticalAlign: -1 }} /> auto
+            <Icon name="repeat" size={11} style={{ display: 'inline', verticalAlign: -1 }} /> Automatic
           </span>
         )}
       </div>

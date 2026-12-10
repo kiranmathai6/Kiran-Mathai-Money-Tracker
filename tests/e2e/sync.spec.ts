@@ -12,8 +12,13 @@ const PW = 'a-long-test-password';
 const NOW = new Date('2026-12-10T10:00:00+10:30'); // a Thursday
 
 test.describe.configure({ mode: 'serial' });
-test.beforeAll(async () => cloud.start(PORT));
-test.afterAll(async () => cloud.stop());
+// only the desktop project runs these (each test opens its own phone + laptop), so only it starts the stand-in
+test.beforeAll(async ({}, info) => {
+  if (info.project.name === 'desktop') await cloud.start(PORT);
+});
+test.afterAll(async ({}, info) => {
+  if (info.project.name === 'desktop') await cloud.stop();
+});
 test.beforeEach(({}, info) => {
   test.skip(info.project.name !== 'desktop', 'multi-device flows run once (they open their own phone + laptop)');
   cloud.reset();
@@ -213,4 +218,58 @@ test('sign out, sign back in, reinstall, offline changes and automation — neve
   await again.page.goto('./#/activity');
   await expect(again.page.locator('.lrow', { hasText: 'Bakery' })).toHaveCount(1);
   await again.ctx.close();
+});
+
+test('phone and laptop used at the same time stay identical', async ({ browser }) => {
+  const laptop = await device(browser, 'laptop');
+  await signIn(laptop.page, true);
+  await setUp(laptop.page);
+  await expectOneOfEverything();
+  const phone = await device(browser, 'phone');
+  await signIn(phone.page);
+  await expect(phone.page.getByLabel('Safe to spend')).toBeVisible();
+
+  async function add(page: Page, payee: string, amount: string) {
+    await page.goto('./#/home');
+    await page.getByRole('button', { name: 'Add transaction' }).first().click();
+    await page.getByRole('textbox', { name: 'Amount' }).fill(amount);
+    await page.getByPlaceholder('e.g. Woolworths').fill(payee);
+    await page.getByRole('button', { name: 'Add expense' }).click();
+  }
+  // both devices open, both add something at the same moment
+  await Promise.all([add(phone.page, 'Lunch', '15'), add(laptop.page, 'Fuel', '60')]);
+  await expect.poll(() => cloud.rows('transactions').filter((t) => ['Lunch', 'Fuel'].includes(t.payee)).length).toBe(2);
+
+  // switching back to the app brings the other device's change in — no reload needed
+  const refocus = (p: Page) => p.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await Promise.all([refocus(phone.page), refocus(laptop.page)]);
+  for (const p of [phone.page, laptop.page]) {
+    await p.goto('./#/activity');
+    await expect(p.locator('.lrow', { hasText: 'Lunch' })).toHaveCount(1);
+    await expect(p.locator('.lrow', { hasText: 'Fuel' })).toHaveCount(1);
+  }
+
+  // the laptop corrects the phone's entry a minute later; the phone shows the correction, not a copy
+  await laptop.page.clock.setFixedTime(new Date(NOW.getTime() + 60_000));
+  await laptop.page.locator('.lrow', { hasText: 'Lunch' }).click();
+  await laptop.page.getByRole('textbox', { name: 'Amount' }).fill('18');
+  await laptop.page.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => cloud.rows('transactions').find((t) => t.payee === 'Lunch')?.amount_cents).toBe(1800);
+  await refocus(phone.page);
+  await expect(phone.page.locator('.lrow', { hasText: 'Lunch' })).toHaveCount(1);
+  await expect(phone.page.locator('.lrow', { hasText: 'Lunch' })).toContainText('$18.00');
+
+  // same balances and safe-to-spend on both screens
+  const figures = async (p: Page) => {
+    await p.goto('./#/home');
+    await expect(p.getByLabel('Safe to spend')).toBeVisible();
+    return (await p.getByLabel('Safe to spend').innerText()).replace(/\s+/g, ' ');
+  };
+  const [a, b] = [await figures(phone.page), await figures(laptop.page)];
+  expect(a).toContain('$1,922.00'); // $2,000 − $60 − $18
+  expect(a).toBe(b);
+  await expectOneOfEverything();
+  expect([...laptop.errors, ...phone.errors]).toEqual([]);
+  await laptop.ctx.close();
+  await phone.ctx.close();
 });

@@ -14,3 +14,9 @@ grant execute on function auth.uid() to anon, authenticated;
 -- so the migrations must take away what the app shouldn't have.
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;
+-- Like real Supabase: an (empty) publication that realtime listens to.
+do $$ begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
+  end if;
+end $$;
