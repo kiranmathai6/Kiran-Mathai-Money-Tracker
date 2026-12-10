@@ -41,7 +41,8 @@ Open `http://localhost:5173/?demo` for the app with fictional sample data (separ
 - `src/store/sync.ts` — Supabase: per-row upsert of dirty rows; pull by server `synced_at`; newer `updated_at` wins.
   **Supabase is the single source of truth.** A device is bound to one login (`mm_bound_user`): when it signs in to a
   login that already has data it discards its own local setup (a safety copy stays on the device) and loads the cloud;
-  only the first device ever uploads its setup. Sign-out uploads pending changes, then clears the device. Setup
+  only the first device ever uploads its setup. Open devices hear about each other's changes live (Supabase realtime),
+  with focus/30 s polling as the fallback. Sign-out uploads pending changes, then clears the device. Setup
   (onboarding) updates existing commitments instead of adding new ones; built-in categories have fixed ids
   (`cat-<kind>-<name>`). Tested with two devices against a stand-in Supabase: `tests/e2e/sync.spec.ts`.
 - `src/ui/` — `App.tsx` (shell, routing via hash `#/tab?params`), `screens/*`, `sheets/*` (bottom-sheet forms), `actions.ts`.
@@ -66,7 +67,7 @@ Skipped/deleted occurrences stay as rows (`status = 'skipped'`) so they're never
 - `.github/workflows/ci.yml` every push; `deploy.yml` → GitHub Pages on `main` only;
   `health.yml` daily (DB reachable + automation ran recently; keeps free project awake);
   `backup.yml` weekly encrypted `pg_dump` (needs secrets).
-- Repository **Variables** (not secrets): `SUPABASE_URL`, `SUPABASE_ANON_KEY`. **Secrets**: `SUPABASE_DB_URL`, `BACKUP_PASSPHRASE`.
+- Repository **Variables** (a same-named Secret also works): `SUPABASE_URL`, `SUPABASE_ANON_KEY` — `scripts/check-public-key.mjs` blocks an admin key. **Secrets**: `SUPABASE_DB_URL`, `BACKUP_PASSPHRASE`.
 - The previous app (`/legacy/`) and the old-records import were removed after the owner's fresh start; the new app also
   deletes the old app's leftover browser data on each device.
 

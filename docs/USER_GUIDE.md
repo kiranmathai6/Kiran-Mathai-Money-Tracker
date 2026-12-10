@@ -85,6 +85,13 @@ erased, and only your login can see them, so a slip is never permanent. Automati
 ## Keeping it accurate
 Every now and then: **Home → Accounts → tap the account → type the balance your bank shows → Match.**
 
+## Phone and computer
+Sign in with the same email on both (**More → Cloud sync & sign in**). Your cloud copy is the real one: a new device
+simply loads it — you never need to set up again, and nothing is added twice. Changes show on the other device within a
+few seconds (or as soon as you switch back to the app). No signal? Keep going — changes upload when you're back online.
+Entries marked **Automatic** were recorded for you on schedule; **To confirm** ones are waiting for a
+quick check; **Expected** ones (in Plan) haven't happened yet and don't count in your balance.
+
 ## Privacy
 Your data stays on your device and, with cloud sync, in your own private database that only your login can open.
 The app never moves real money.

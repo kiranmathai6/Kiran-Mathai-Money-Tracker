@@ -132,6 +132,9 @@ if (!grantsOk) failures++;
 const rlsOk = ownCount > 0 && otherCount === 0 && anonBlocked && crossWriteBlocked && deleteBlocked;
 console.log(`security: owner sees ${ownCount}, other user sees ${otherCount}, anonymous blocked=${anonBlocked}, cross-user write blocked=${crossWriteBlocked}, hard delete blocked=${deleteBlocked} ${rlsOk ? '✓' : '✗'}`);
 if (!rlsOk) failures++;
+const liveTables = psql(`select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'`);
+console.log(`live updates between devices: ${liveTables} tables ${liveTables === '9' ? '✓' : '✗'}`);
+if (liveTables !== '9') failures++;
 
 // 5. older edits never overwrite newer ones
 psql(`insert into public.accounts (user_id, id, name, updated_at) values ('${U1}', 'acc', 'New', '2026-02-01')`);
