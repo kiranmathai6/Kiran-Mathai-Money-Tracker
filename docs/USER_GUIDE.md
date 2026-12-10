@@ -1,0 +1,41 @@
+# Mathai Money — quick guide
+
+## Put it on your phone's home screen
+- **iPhone (Safari):** open the app → Share button → **Add to Home Screen**.
+- **Android (Chrome):** open the app → ⋮ menu → **Install app**.
+It then opens full-screen like a normal app and works without signal.
+
+## The Home screen
+- **Safe to spend** — what you can spend before your next payday without touching money needed for bills.
+  Tap **How?** to see exactly how it was worked out.
+- **Days to pay** ring — counts down to payday.
+- **To confirm** — things the app added automatically that need a quick look (e.g. pay that varies).
+- **Coming up** — the next 10 days of pay and bills. Tap one to mark it paid early, change it, or skip it.
+
+## Adding things
+Tap the **+** button. Type the amount, where you spent it, and pick a category (the app suggests one and learns from your choices).
+
+## Automatic pay, rent and bills
+**Plan → Recurring** — add each regular payment once: how much, how often (weekly, fortnightly, monthly, quarterly, yearly or custom) and the next date.
+- They're added on the day, even if you don't open the app (when cloud sync is on).
+- **Pause** (e.g. a subscription you've put on hold), **Skip** one payment, **End** it, or change the amount — past records never change.
+- **Set aside from each pay** reserves a share of bigger bills every payday so the money is there when they're due.
+
+## Seeing where your money goes
+**Insights** — choose Week, Fortnight, Month, Year, Financial year or Custom dates; use the arrows to go back in time.
+You'll see money in vs out, spending by category compared with your usual, the last six periods, and personalised insights.
+**Forecast** shows your expected balance over the next 30–90 days and warns about low points.
+
+## Budgets, goals and loans
+**Plan → Budgets / Goals / Loans.** Budgets warn you at 80% and 100%. Goals tell you how much to put aside each payday (tap *Automate* to schedule it). Loans show your payoff date and how much paying extra saves.
+
+## Importing from your bank
+**Activity → upload icon** (or More → Import bank statement). Export a CSV from NetBank / the CommBank app and pick it.
+Entries already in the app are recognised, and automatic ones get confirmed instead of duplicated.
+
+## Keeping it accurate
+Every now and then: **Home → Accounts → tap the account → type the balance your bank shows → Match.**
+
+## Privacy
+Your data stays on your device and, with cloud sync, in your own private database that only your login can open.
+The app never moves real money.

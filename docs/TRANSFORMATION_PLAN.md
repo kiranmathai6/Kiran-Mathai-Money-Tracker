@@ -1,6 +1,20 @@
 # Mathai Money Tracker — Transformation Plan
 
-Status: **awaiting owner approval** (prepared 10 Dec 2026). Nothing in production has been changed.
+Status: **approved 10 Dec 2026 — phases 1–6 built on branch `claude/serene-ride-v6fha2`, awaiting owner review before going live.**
+Nothing in production has been changed.
+
+### Progress
+| Phase | State |
+|---|---|
+| 1 Safety net | ✅ v1 kept at `/legacy/`; v1 data import is read-only and repeatable; tests for all money maths |
+| 2 Foundation | ✅ new code structure, login + Row Level Security, additive schema, Adelaide-time fix, per-row sync |
+| 3 Automation | ✅ schedules (weekly/fortnightly/4-weekly/monthly/quarterly/yearly/custom), hourly cloud job, catch-up, no duplicates, pause/skip/end, expected vs to-confirm vs confirmed |
+| 4 Design & screens | ✅ Home (safe to spend, countdown, coming up), Activity, Plan (calendar, recurring, budgets, goals, loans), Insights, More, onboarding, dark mode, installable PWA |
+| 5 Intelligence | ✅ forecast, budgets, goals (per-payday + automate), loans (payoff, extra repayments), insights, unusual spending, automatic summaries, CSV import with matching, learned categories |
+| 6 Operations | ✅ CI, Pages deploy (main only), daily health check, weekly encrypted backup, CLAUDE.md + docs |
+| 7 Go live | ⏳ needs owner: Supabase setup (RUNBOOK §A) and approval (RUNBOOK §B) |
+
+Deferred (need approval or a later phase): phone push notifications, email summaries (needs a mail provider), automatic bank feeds (paid services).
 
 ---
 
