@@ -122,6 +122,13 @@ try {
 } catch {
   deleteBlocked = true;
 }
+const privs = psql(`select string_agg(c.relname, ',') from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+  and (has_table_privilege('anon', c.oid, 'select,insert,update,delete') or has_table_privilege('authenticated', c.oid, 'delete,truncate'))`);
+const fnOpen = psql(`select string_agg(proname, ',') from pg_proc where pronamespace = 'public'::regnamespace
+  and proname <> 'mm_health' and has_function_privilege('anon', oid, 'execute')`);
+const grantsOk = privs === '' && fnOpen === '';
+console.log(`permissions: public key can't touch tables (${privs || 'none open'}), app can't delete (${grantsOk ? '✓' : '✗'}), public can only call health check (${fnOpen || 'ok'})`);
+if (!grantsOk) failures++;
 const rlsOk = ownCount > 0 && otherCount === 0 && anonBlocked && crossWriteBlocked && deleteBlocked;
 console.log(`security: owner sees ${ownCount}, other user sees ${otherCount}, anonymous blocked=${anonBlocked}, cross-user write blocked=${crossWriteBlocked}, hard delete blocked=${deleteBlocked} ${rlsOk ? '✓' : '✗'}`);
 if (!rlsOk) failures++;

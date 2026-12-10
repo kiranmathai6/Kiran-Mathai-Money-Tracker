@@ -5,7 +5,7 @@ Written for the owner (no coding needed) and for future developer sessions.
 ## A. One-time cloud setup (Supabase)
 1. Sign in at https://supabase.com and open your existing project (or create a free one, region: Sydney).
 2. **SQL Editor → New query**. Paste and run each file from `supabase/migrations/` **in filename order**:
-   `…_schema.sql`, `…_automation.sql`, `…_cron.sql`, `…_money_plan.sql`. Each is safe to run again; none touches your old tables.
+   `…_schema.sql`, `…_automation.sql`, `…_cron.sql`, `…_money_plan.sql`, `…_harden.sql`. Each is safe to run again; none touches your old tables.
    (A developer session with a Supabase access token can do this step for you — see A8.)
    - If `…_cron.sql` says the extension isn't available: **Database → Extensions**, search `pg_cron`, enable it, run the file again.
 3. **Project Settings → API**: copy the *Project URL* and the *anon / publishable* key.
