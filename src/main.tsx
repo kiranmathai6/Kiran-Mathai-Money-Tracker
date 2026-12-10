@@ -1,7 +1,8 @@
 import { render } from 'preact';
 import './styles.css';
 import { App } from './ui/App';
-import { loadLocal, seed, runAutomation, today, replaceAll, DEMO } from './store/store';
+import { loadLocal, seed, runAutomation, today, replaceAll, purgeLocalOldRecords, DEMO } from './store/store';
+import { purgeOldRecords } from './lib/purge';
 import { buildDemo } from './lib/demo';
 import { startAutoSync, syncNow, getConf } from './store/sync';
 import { todayAdelaide } from './lib/dates';
@@ -11,6 +12,17 @@ for (const k of ['mathai_v2', 'mathai_supabase_conn', 'mathai_cat_names_v2_migra
 
 if (DEMO) replaceAll(buildDemo(todayAdelaide()));
 else if (!loadLocal()) seed();
+else purgeLocalOldRecords(); // the old records were erased for good (owner's choice): remove any hidden copies here too
+// …including from the private copy kept when this device switched to the cloud copy
+try {
+  const raw = localStorage.getItem('mm_device_copy_before_signin');
+  if (raw) {
+    const c = JSON.parse(raw);
+    if (c?.data) localStorage.setItem('mm_device_copy_before_signin', JSON.stringify({ ...c, data: purgeOldRecords(c.data).db }));
+  }
+} catch {
+  /* unreadable copy: leave it */
+}
 // Create anything that has come due since the app was last open (catch-up).
 runAutomation();
 

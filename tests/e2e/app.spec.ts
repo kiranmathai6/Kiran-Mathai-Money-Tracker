@@ -200,3 +200,27 @@ test('a pay-when-I-can debt (Splitwise) and a trip goal', async ({ page }) => {
   await page.getByRole('button', { name: 'Save goal' }).or(page.getByRole('button', { name: 'Save', exact: true })).first().click();
   await expect(page.locator('.lrow', { hasText: 'Trip' })).toBeVisible();
 });
+
+test('hidden records from the old app are erased from the device when it opens', async ({ page }) => {
+  await onboard(page);
+  const before = await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('mm_db_v2')!);
+    const acc = db.accounts[0];
+    db.accounts.push({ ...acc, id: 'legacy-acc-old-bank', name: 'Old bank', deleted: true });
+    const base = { kind: 'expense', amount_cents: 1234, date: '2026-09-01', account_id: 'legacy-acc-old-bank', to_account_id: null, category_id: null, payee: 'Old record', note: '', status: 'confirmed', schedule_id: null, loan_id: null, import_ref: null, updated_at: new Date().toISOString() };
+    db.transactions.push({ ...base, id: 'old-1', source: 'legacy', deleted: true });
+    db.transactions.push({ ...base, id: 'mine', source: 'manual', deleted: false, account_id: acc.id, payee: 'Still here', date: '2026-12-01' });
+    localStorage.setItem('mm_db_v2', JSON.stringify(db));
+    return db.transactions.length;
+  });
+  await page.reload();
+  await expect(page.getByLabel('Safe to spend')).toBeVisible();
+  const after = await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('mm_db_v2')!);
+    return { ids: db.transactions.map((t: { id: string }) => t.id), oldAcc: db.accounts.some((a: { id: string }) => a.id.startsWith('legacy-acc-')) };
+  });
+  expect(after.ids).not.toContain('old-1');
+  expect(after.ids).toContain('mine');
+  expect(after.ids.length).toBe(before - 1);
+  expect(after.oldAcc).toBe(false);
+});
