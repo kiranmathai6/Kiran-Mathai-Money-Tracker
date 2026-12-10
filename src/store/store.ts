@@ -8,6 +8,7 @@ import { todayAdelaide } from '../lib/dates';
 import { defaultCategories, defaultSettings } from '../lib/defaults';
 import { generateDue } from '../lib/schedule';
 import { loanCaps } from '../lib/loans';
+import { purgeOldRecords } from '../lib/purge';
 import { emptyDB, TABLES, withDefaults, type BaseRow, type DB, type Settings, type TableName } from '../lib/types';
 
 /** Demo mode (?demo in the address) uses separate storage and never touches real data. */
@@ -139,6 +140,18 @@ export function mergeRemote(table: TableName, rows: BaseRow[]) {
  * Forget everything on this device (used when signing in to a login that already has data,
  * and when signing out). The cloud copy is untouched. Returns what was here, for a safety copy.
  */
+/** Erase the old app's hidden records from this device for good (see lib/purge). Not uploaded — the cloud is cleared separately. */
+export function purgeLocalOldRecords(): number {
+  const { db: next, removed } = purgeOldRecords(db.value);
+  if (!removed.length) return 0;
+  db.value = next;
+  const d = new Set(dirty.value);
+  removed.forEach((k) => d.delete(k));
+  dirty.value = d;
+  persist();
+  return removed.length;
+}
+
 export function resetLocal(): DB {
   const before = db.value;
   db.value = emptyDB();

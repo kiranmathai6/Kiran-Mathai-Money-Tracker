@@ -273,3 +273,35 @@ test('phone and laptop used at the same time stay identical', async ({ browser }
   await laptop.ctx.close();
   await phone.ctx.close();
 });
+
+test('a Splitwise-style debt added on the phone reaches the cloud and the laptop', async ({ browser }) => {
+  const laptop = await device(browser, 'laptop');
+  await signIn(laptop.page, true);
+  await setUp(laptop.page);
+  await expectOneOfEverything();
+  const phone = await device(browser, 'phone');
+  await signIn(phone.page);
+  await expect(phone.page.getByLabel('Safe to spend')).toBeVisible();
+
+  await phone.page.goto('./#/plan?tab=loans');
+  await phone.page.getByRole('button', { name: 'Money I owe (Splitwise)' }).click();
+  await phone.page.locator('.sheet input.input.num').first().fill('755');
+  await phone.page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => cloud.rows('loans').filter((l) => l.name === 'Splitwise').map((l) => l.total_cents)).toEqual([75500]);
+
+  // record a part payment against it on the laptop
+  await laptop.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await laptop.page.goto('./#/plan?tab=loans');
+  await expect(laptop.page.locator('.loan-card')).toHaveCount(2);
+  const card = laptop.page.locator('.loan-card', { hasText: 'Splitwise' });
+  await expect(card).toContainText('$755.00');
+  await card.getByRole('button', { name: 'Record a payment' }).click();
+  await laptop.page.locator('.sheet').getByRole('textbox', { name: 'Amount' }).first().fill('100');
+  await laptop.page.getByRole('button', { name: 'Record repayment' }).click();
+  await expect.poll(() => cloud.rows('transactions').filter((t) => t.payee?.startsWith('Splitwise')).map((t) => t.amount_cents)).toEqual([10000]);
+  await laptop.page.goto('./#/plan?tab=loans');
+  await expect(laptop.page.locator('.loan-card', { hasText: 'Splitwise' })).toContainText('$655.00');
+  expect([...laptop.errors, ...phone.errors]).toEqual([]);
+  await laptop.ctx.close();
+  await phone.ctx.close();
+});
