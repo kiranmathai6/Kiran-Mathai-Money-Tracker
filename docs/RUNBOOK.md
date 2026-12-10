@@ -10,6 +10,8 @@ Written for the owner (no coding needed) and for future developer sessions.
    - If `…_cron.sql` says the extension isn't available: **Database → Extensions**, search `pg_cron`, enable it, run the file again.
 3. **Project Settings → API**: copy the *Project URL* and the *anon / publishable* key.
 4. In the app: **More → Cloud sync & sign in** → paste both → **Connect** → **Create login** (your email + a strong password).
+   Before creating the login: **Authentication → URL Configuration → Site URL** = the app's address
+   (`https://<github-user>.github.io/<repo>/`) so the confirmation email links back to the app.
 5. Back in Supabase: **Authentication → Sign In / Providers → turn OFF "Allow new users to sign up"**,
    so nobody else can create a login in your project.
 6. *(Not used — the owner chose a fresh start; see section G.)* Old records could otherwise be imported via **More → Bring across my old records**.

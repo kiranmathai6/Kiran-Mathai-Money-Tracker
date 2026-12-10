@@ -1,7 +1,7 @@
 /** User actions with friendly feedback and undo. */
 import { db, nowIso, today, upsert, uid, runAutomation } from '../store/store';
 import { toast } from './components';
-import { accountBalance } from '../lib/ledger';
+import { accountBalance, restoredTxn } from '../lib/ledger';
 import { occurrenceId, makeOccurrenceTxn } from '../lib/schedule';
 import { rulePatternFor, normalisePayee } from '../lib/categorise';
 import { money } from '../lib/money';
@@ -49,7 +49,12 @@ export function deleteTxn(t: Txn) {
   // scheduled occurrences are kept as "skipped" so automation never re-creates them
   const next: Txn = t.schedule_id ? { ...t, status: 'skipped' } : { ...t, deleted: true };
   upsert('transactions', next);
-  toast(t.schedule_id ? 'Removed (won’t be re-created)' : 'Deleted', { label: 'Undo', run: () => upsert('transactions', { ...t }) });
+  toast(t.schedule_id ? 'Removed — it won’t be re-created' : 'Deleted — find it in Recently deleted', { label: 'Undo', run: () => upsert('transactions', { ...t }) });
+}
+
+export function restoreTxn(t: Txn) {
+  upsert('transactions', restoredTxn(t));
+  toast('Restored — your balance and plan are updated');
 }
 
 export function confirmTxn(t: Txn, amount?: number) {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { db, today } from '../../store/store';
-import { relativeDay, displayDate } from '../../lib/dates';
+import { addDays, relativeDay, displayDate } from '../../lib/dates';
+import { removedTxns } from '../../lib/ledger';
 import { money } from '../../lib/money';
 import { Icon } from '../icons';
 import { Avatar, Empty } from '../components';
@@ -53,6 +54,7 @@ export function Activity() {
   const [filter, setFilter] = useState<Filter>(initial);
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(150);
+  const removedCount = removedTxns(db.value.transactions, addDays(today.value, -90) + 'T00:00:00Z').length;
   const d = db.value;
   const t = today.value;
 
@@ -175,6 +177,13 @@ export function Activity() {
             ))}
           </div>
         ))}
+        {removedCount > 0 && (
+          <div style={{ padding: '6px 14px 14px' }}>
+            <button class="btn soft block" onClick={() => openSheet({ type: 'deleted' })}>
+              <Icon name="trash" size={18} /> Recently deleted ({removedCount})
+            </button>
+          </div>
+        )}
         {rows.length > limit && (
           <div style={{ padding: 14 }}>
             <button class="btn soft block" onClick={() => setLimit(limit + 300)}>

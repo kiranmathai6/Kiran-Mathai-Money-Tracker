@@ -13,8 +13,8 @@ Nothing in production has been changed.
 | 5 Intelligence | ✅ forecast, budgets, goals (per-payday + automate), loans (payoff, extra repayments), insights, unusual spending, automatic summaries, CSV import with matching, learned categories |
 | 6 Operations | ✅ CI, Pages deploy (main only), daily health check, weekly encrypted backup, CLAUDE.md + docs |
 | 6b Owner's requirements (10 Dec) | ✅ see below |
-| 7 Fresh start | ⏳ owner chose to delete old records with no backup: preview → owner's final confirmation → delete (RUNBOOK §G) |
-| 8 Go live | ⏳ needs owner: Supabase setup (RUNBOOK §A) and approval (RUNBOOK §B) |
+| 7 Fresh start | ✅ 10 Dec 2026: preview shown, owner gave final confirmation, old tables emptied and locked (RUNBOOK §G). Migrations 1–5 applied, security and automation verified on the live project |
+| 8 Go live | ⏳ owner: login URL setting, GitHub variables/secrets (RUNBOOK §A3–A7), review, approval (§B), then disable sign-ups (§A5) |
 
 Deferred (need approval or a later phase): email summaries (needs a mail provider), automatic bank feeds (paid services).
 
@@ -176,7 +176,8 @@ All of this stays on free tiers. No paid services without your approval.
 ## 7. What is needed from the owner
 
 1. ~~Approval of this plan.~~ Approved 10 Dec 2026.
-2. Supabase access (a revocable access token via the secure form) so migrations, the fresh start and security checks can be done.
-3. Final confirmation of exactly which old records are deleted (after the preview).
-4. The date of the next rent payment (to align the fortnight).
-5. Approval to go live.
+2. ~~Supabase access~~ given 10 Dec 2026 (revocable token; revoke after setup).
+3. ~~Final confirmation of the old records to delete~~ given 10 Dec 2026; done.
+4. ~~Next rent date~~ given (entered in-app at setup — not recorded here).
+5. GitHub variables/secrets and the Supabase login URL (RUNBOOK §A) — owner-only settings pages.
+6. Approval to go live.

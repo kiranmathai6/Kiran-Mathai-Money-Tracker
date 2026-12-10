@@ -1,4 +1,5 @@
 import { useEffect } from 'preact/hooks';
+import { DeletedSheet } from './sheets/DeletedSheet';
 import { settings, DEMO, db, today } from '../store/store';
 import { Icon } from './icons';
 import { Toast } from './components';
@@ -71,6 +72,8 @@ function Sheets() {
       return <PaySheet key={k} entry={s.entry} />;
     case 'joint-setup':
       return <JointSetupSheet key={k} />;
+    case 'deleted':
+      return <DeletedSheet />;
     case 'import':
       return <ImportSheet />;
     case 'legacy':

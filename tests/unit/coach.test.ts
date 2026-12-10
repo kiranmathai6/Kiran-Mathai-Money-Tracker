@@ -199,3 +199,21 @@ describe('joint savings', () => {
     expect(safeUntil(db, TODAY, '2026-12-17').lines.find((l) => l.key === 'savings')!.cents).toBe(-4000);
   });
 });
+
+describe('deleting mistakes', () => {
+  it('lists deleted and skipped entries newest first and restores them correctly', async () => {
+    const { removedTxns, restoredTxn, live } = await import('../../src/lib/ledger');
+    const base = { kind: 'expense', status: 'confirmed', deleted: false, amount_cents: 1234 } as any;
+    const a = { ...base, id: 'a', deleted: true, updated_at: '2026-12-09T01:00:00Z' };
+    const b = { ...base, id: 'b', status: 'skipped', schedule_id: 's', updated_at: '2026-12-10T01:00:00Z' };
+    const pay = { ...base, id: 'p', kind: 'income', amount_cents: 0, status: 'skipped', schedule_id: 'pay', updated_at: '2026-12-08T01:00:00Z' };
+    const old = { ...base, id: 'o', deleted: true, updated_at: '2026-01-01T00:00:00Z' };
+    const kept = { ...base, id: 'k', updated_at: '2026-12-10T02:00:00Z' };
+    const list = removedTxns([a, b, pay, old, kept], '2026-09-01T00:00:00Z');
+    expect(list.map((t: any) => t.id)).toEqual(['b', 'a', 'p']);
+    expect(live([a, b, kept]).map((t: any) => t.id)).toEqual(['k']);
+    expect(restoredTxn(a).deleted).toBe(false);
+    expect(restoredTxn(b).status).toBe('confirmed');
+    expect(restoredTxn(pay).status).toBe('pending');
+  });
+});

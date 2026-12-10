@@ -7,6 +7,19 @@ export function live(txns: Txn[]): Txn[] {
   return txns.filter((t) => !t.deleted && t.status !== 'skipped');
 }
 
+/** Entries the owner deleted or skipped, newest change first, for the "Recently deleted" list. */
+export function removedTxns(txns: Txn[], sinceIso: string): Txn[] {
+  return txns
+    .filter((t) => (t.deleted || t.status === 'skipped') && t.updated_at >= sinceIso)
+    .sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0));
+}
+
+/** The entry as it was before it was deleted/skipped. Varying pay without an amount goes back to waiting for one. */
+export function restoredTxn(t: Txn): Txn {
+  if (t.deleted) return { ...t, deleted: false };
+  return { ...t, status: t.amount_cents === 0 ? 'pending' : 'confirmed' };
+}
+
 /** Effect of a transaction on one account, in cents. */
 export function effectOn(t: Txn, accountId: string): number {
   if (t.kind === 'income') return t.account_id === accountId ? t.amount_cents : 0;

@@ -35,7 +35,8 @@ export type SheetState =
   | { type: 'pay'; entry?: Txn | null }
   | { type: 'loan-fixed'; loan?: Loan }
   | { type: 'loan-extra'; loan: Loan }
-  | { type: 'joint-setup' };
+  | { type: 'joint-setup' }
+  | { type: 'deleted' };
 
 export const sheet = signal<SheetState | null>(null);
 export const openSheet = (s: SheetState) => (sheet.value = s);

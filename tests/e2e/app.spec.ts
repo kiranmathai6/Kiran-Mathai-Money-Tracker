@@ -179,3 +179,27 @@ test('payday prompt, fixed loan tracker and joint savings', async ({ page }) => 
   await page.goto('./#/plan?tab=money');
   await expect(page.getByText('How your plan works.')).toBeVisible();
 });
+
+test('a mistaken entry can be deleted (with confirmation) and restored', async ({ page }) => {
+  await onboard(page);
+  await page.getByRole('button', { name: 'Add transaction' }).first().click();
+  await page.getByRole('textbox', { name: 'Amount' }).fill('99');
+  await page.getByPlaceholder('e.g. Woolworths').fill('Typo shop');
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  await expect(page.locator('.hero-pill').first()).toContainText('$1,001.00');
+
+  await page.goto('./#/activity');
+  await page.locator('.lrow', { hasText: 'Typo shop' }).click();
+  await page.getByRole('button', { name: 'Delete this entry' }).click();
+  // first tap only asks — nothing is deleted yet
+  await expect(page.getByRole('button', { name: 'Tap again to delete' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tap again to delete' }).click();
+  await expect(page.locator('.lrow', { hasText: 'Typo shop' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: /Recently deleted/ }).click();
+  await page.locator('.lrow', { hasText: 'Typo shop' }).getByRole('button', { name: 'Restore' }).click();
+  await page.goto('./#/home');
+  await expect(page.locator('.hero-pill').first()).toContainText('$1,001.00');
+  await page.goto('./#/activity');
+  await expect(page.locator('.lrow', { hasText: 'Typo shop' })).toBeVisible();
+});

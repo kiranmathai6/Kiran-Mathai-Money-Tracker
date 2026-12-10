@@ -65,6 +65,13 @@ You'll see money in vs out, spending by category compared with your usual, the l
 **Activity → upload icon** (or More → Import bank statement). Export a CSV from NetBank / the CommBank app and pick it.
 Entries already in the app are recognised, and automatic ones get confirmed instead of duplicated.
 
+## Fixing a mistake
+Tap the entry to change the amount, date or category, then **Save changes**.
+To remove it: tap it → **Delete this entry** → **Tap again to delete** (the second tap stops accidents).
+You can **Undo** straight away, or later via **Activity → Recently deleted → Restore** (kept for 90 days in the list).
+Deleted entries no longer count anywhere — balance, plan, budgets and loan progress all update. They're hidden, not
+erased, and only your login can see them, so a slip is never permanent. Automatic entries you delete aren't re-created.
+
 ## Keeping it accurate
 Every now and then: **Home → Accounts → tap the account → type the balance your bank shows → Match.**
 

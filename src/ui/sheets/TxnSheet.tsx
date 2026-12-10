@@ -21,6 +21,16 @@ export function TxnSheet({ txn, defaults }: { txn?: Txn; defaults?: Partial<Txn>
   const schedule = t.schedule_id ? schedMap.value.get(t.schedule_id) : undefined;
   const isExpected = !!t.schedule_id && !exists;
   const set = (p: Partial<Txn>) => setT((x) => ({ ...x, ...p }));
+  const [armed, setArmed] = useState(false);
+  const askDelete = () => {
+    if (!armed) {
+      setArmed(true);
+      setTimeout(() => setArmed(false), 4000);
+      return;
+    }
+    deleteTxn(txn!);
+    closeSheet();
+  };
   const suggestions = useMemo(() => (t.payee.length >= 1 && !exists ? payeeSuggestions(t.payee, t.kind).filter((s) => s.payee.toLowerCase() !== t.payee.toLowerCase()).slice(0, 4) : []), [t.payee, t.kind]);
   const quick = useMemo(() => (!exists && !t.payee ? payeeSuggestions('', t.kind).slice(0, 5) : []), [t.kind, t.payee]);
 
@@ -55,20 +65,7 @@ export function TxnSheet({ txn, defaults }: { txn?: Txn; defaults?: Partial<Txn>
     <Sheet
       title={title}
       onClose={closeSheet}
-      headerRight={
-        exists ? (
-          <button
-            class="icon-btn ghost"
-            aria-label="Delete"
-            onClick={() => {
-              deleteTxn(txn!);
-              closeSheet();
-            }}
-          >
-            <Icon name="trash" />
-          </button>
-        ) : undefined
-      }
+
       footer={
         isExpected ? (
           <>
@@ -235,6 +232,12 @@ export function TxnSheet({ txn, defaults }: { txn?: Txn; defaults?: Partial<Txn>
         </Field>
         {exists && t.status === 'skipped' && <div class="muted" style={{ fontSize: 13 }}>This scheduled payment was skipped. Saving will restore it.</div>}
       </div>
+      {exists && t.status !== 'skipped' && (
+        <button class={'btn block ' + (armed ? 'danger' : 'outline')} style={{ marginTop: 16 }} onClick={askDelete}>
+          <Icon name="trash" size={18} /> {armed ? 'Tap again to delete' : 'Delete this entry'}
+        </button>
+      )}
+      {exists && armed && <p class="note" style={{ textAlign: 'center' }}>You can undo, or restore it later from Activity → Recently deleted.</p>}
     </Sheet>
   );
 }
