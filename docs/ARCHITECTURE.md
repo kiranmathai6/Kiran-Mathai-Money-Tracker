@@ -72,6 +72,11 @@ All rows: `(user_id, id)` primary key, `updated_at` (client), `synced_at` (serve
 - Supabase Auth login; RLS `user_id = auth.uid()` on all tables; `anon` has no table access; no DELETE grant.
 - Only the anon/publishable key is ever in the client (by design). Service keys / DB passwords only in GitHub Secrets.
 - CSP meta tag restricts scripts to self and network to Supabase.
-- After creating the owner's login, sign-ups should be disabled in Supabase (see RUNBOOK).
+- Sign-ups are disabled in Supabase and the app has no sign-up screen (logins are added in the Supabase dashboard).
+- Two-step sign-in (TOTP MFA): `mm_mfa_ok()` + a restrictive `mfa_required` policy on every table require JWT
+  `aal = aal2` once the login has a verified factor. The app pauses sync until `aal2` (`mfaState` in sync.ts) so a
+  half-signed-in device never mistakes the empty answers for an empty account. Screens: `src/ui/Security.tsx`.
+- Optional device lock (`src/store/lock.ts`): WebAuthn platform authenticator (Face ID / Touch ID / fingerprint /
+  Windows Hello), user verification required; local only, password + code fallback.
 - `mm_reminders()` / `mm_push_gone()` / `mm_generate_due()` are revoked from `anon` and `authenticated`; only the
   database owner (cron, GitHub job via `SUPABASE_DB_URL`) can call them.

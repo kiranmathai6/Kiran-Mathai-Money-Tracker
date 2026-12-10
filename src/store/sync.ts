@@ -10,13 +10,113 @@
 import { signal } from '@preact/signals';
 import type { RealtimeChannel, SupabaseClient, Session } from '@supabase/supabase-js';
 import { TABLES, type BaseRow, type TableName } from '../lib/types';
+import { disableLock } from './lock';
 import { clearDirty, db, dirty, markAllDirty, mergeRemote, onLocalChange, resetLocal, runAutomation, seed, DEMO } from './store';
 
-export type SyncState = 'off' | 'signed-out' | 'syncing' | 'synced' | 'offline' | 'error';
+export type SyncState = 'off' | 'signed-out' | 'mfa' | 'syncing' | 'synced' | 'offline' | 'error';
 export const syncState = signal<SyncState>('off');
 export const syncError = signal<string>('');
 export const lastSynced = signal<string | null>(localStorage.getItem('mm_last_synced'));
 export const session = signal<Session | null>(null);
+
+/**
+ * Two-step sign-in. 'ok' = this session passed the 6-digit code (or the login has no second step yet);
+ * nothing is synced until it's 'ok' — the database refuses such sessions anyway.
+ */
+export type MfaState = 'unknown' | 'ok' | 'needs-code' | 'needs-setup';
+export const mfaState = signal<MfaState>('unknown');
+
+function tokenAal(s: Session | null): string | null {
+  try {
+    return JSON.parse(atob(s!.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Work out whether this session still needs the code step (or setting one up). */
+export async function refreshMfa(): Promise<MfaState> {
+  const c = await getClient();
+  const s = session.value;
+  if (!c || !s) return (mfaState.value = 'unknown');
+  if (tokenAal(s) === 'aal2') return (mfaState.value = 'ok');
+  const { data, error } = await c.auth.mfa.getAuthenticatorAssuranceLevel(s.access_token);
+  if (error || !data) return mfaState.value; // offline: try again later
+  mfaState.value = data.currentLevel === 'aal2' ? 'ok' : data.nextLevel === 'aal2' ? 'needs-code' : 'needs-setup';
+  return mfaState.value;
+}
+
+function friendlyMfaError(e: { message?: string; code?: string } | null): Error {
+  const m = e?.message ?? '';
+  if (/invalid|verification failed|code/i.test(m) || e?.code === 'mfa_verification_failed') return new Error('That code didn’t work — check the newest code in your authenticator app and try again.');
+  return new Error(m || 'Something went wrong — please try again.');
+}
+
+/** The verified authenticator-app factor of this login, if any. */
+async function totpFactorId(): Promise<string | null> {
+  const c = await getClient();
+  const { data } = (await c?.auth.mfa.listFactors()) ?? { data: null };
+  return data?.totp?.[0]?.id ?? null;
+}
+
+/** Second step of signing in: the 6-digit code. */
+export async function verifyCode(code: string) {
+  const c = await getClient();
+  if (!c) throw new Error('Cloud not configured');
+  const factorId = await totpFactorId();
+  if (!factorId) throw new Error('No authenticator app is set up for this login yet.');
+  const { error } = await c.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
+  if (error) throw friendlyMfaError(error);
+  mfaState.value = 'ok';
+  void syncNow();
+}
+
+export interface MfaSetup {
+  factorId: string;
+  qr: string;
+  secret: string;
+  uri: string;
+}
+
+/** Start adding an authenticator app (first time only). */
+export async function startMfaSetup(): Promise<MfaSetup> {
+  const c = await getClient();
+  if (!c) throw new Error('Cloud not configured');
+  // clear any half-finished setup from before
+  const { data: list } = await c.auth.mfa.listFactors();
+  for (const f of list?.all ?? []) if (f.status !== 'verified') await c.auth.mfa.unenroll({ factorId: f.id });
+  const { data, error } = await c.auth.mfa.enroll({ factorType: 'totp', issuer: 'Mathai Money', friendlyName: `Mathai Money ${new Date().toISOString().slice(0, 16)}` });
+  if (error && /disabled|not enabled/i.test(error.message))
+    throw new Error('Two-step sign-in is switched off in your Supabase settings (Authentication → Multi-Factor → TOTP). Turn it on there, then tap Try again.');
+  if (error || !data) throw new Error(error?.message || 'Couldn’t start the setup — please try again.');
+  return { factorId: data.id, qr: svgDataUrl(data.totp.qr_code), secret: data.totp.secret, uri: data.totp.uri };
+}
+
+/**
+ * Escape hatch if setup can't start (e.g. two-step sign-in switched off in Supabase): carry on for this visit.
+ * Only possible while the login has no authenticator — the database then doesn't ask for one either.
+ */
+export function skipMfaSetupForNow() {
+  if (mfaState.value === 'needs-setup') {
+    mfaState.value = 'ok';
+    void syncNow();
+  }
+}
+
+/** supabase-js hands the QR code over as raw SVG text after "data:…,"; encode it so characters like # can't break the image. */
+function svgDataUrl(qr: string): string {
+  const i = qr.indexOf('<svg');
+  return i < 0 ? qr : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr.slice(i))}`;
+}
+
+export async function finishMfaSetup(factorId: string, code: string) {
+  const c = await getClient();
+  if (!c) throw new Error('Cloud not configured');
+  const { error } = await c.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
+  if (error) throw friendlyMfaError(error);
+  mfaState.value = 'ok';
+  void syncNow();
+}
 
 const CONF_KEY = 'mm_cloud';
 const PULL_KEY = 'mm_pull_marks';
@@ -58,9 +158,13 @@ export async function getClient(): Promise<SupabaseClient | null> {
   client = createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'mm_auth' } });
   const { data } = await client.auth.getSession();
   session.value = data.session;
+  if (tokenAal(data.session) === 'aal2') mfaState.value = 'ok';
   client.auth.onAuthStateChange((_e, s) => {
     session.value = s;
     syncState.value = s ? syncState.value : 'signed-out';
+    if (!s) mfaState.value = 'unknown';
+    else if (tokenAal(s) === 'aal2') mfaState.value = 'ok';
+    else setTimeout(() => void refreshMfa(), 0); // (auth calls must not run inside this callback)
   });
   return client;
 }
@@ -115,6 +219,12 @@ async function doSync() {
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     syncState.value = 'offline';
+    return;
+  }
+  // two-step sign-in not finished: don't touch the cloud (it would refuse anyway, and an empty answer
+  // must never be mistaken for "this login has no data yet")
+  if (mfaState.value !== 'ok' && (await refreshMfa()) !== 'ok') {
+    syncState.value = 'mfa';
     return;
   }
   const userId = session.value.user.id;
@@ -286,18 +396,12 @@ export function startAutoSync() {
 export async function signIn(email: string, password: string) {
   const c = await getClient();
   if (!c) throw new Error('Cloud not configured');
-  const { error } = await c.auth.signInWithPassword({ email, password });
+  const { data, error } = await c.auth.signInWithPassword({ email, password });
   if (error) throw error;
-  await syncNow();
-}
-
-export async function signUp(email: string, password: string) {
-  const c = await getClient();
-  if (!c) throw new Error('Cloud not configured');
-  const { data, error } = await c.auth.signUp({ email, password });
-  if (error) throw error;
-  if (data.session) await syncNow();
-  return !!data.session;
+  session.value = data.session;
+  const m = await refreshMfa();
+  if (m === 'ok') await syncNow();
+  return m;
 }
 
 /**
@@ -312,6 +416,8 @@ export async function signOut(force = false) {
   stopLive(c);
   await c?.auth.signOut();
   session.value = null;
+  mfaState.value = 'unknown';
+  disableLock(); // the lock protects this login's data on this device — nothing left to protect
   resetLocal();
   seed();
   for (const k of [BOUND_KEY, PULL_KEY, 'mm_last_synced']) localStorage.removeItem(k);

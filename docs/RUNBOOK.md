@@ -5,13 +5,13 @@ Written for the owner (no coding needed) and for future developer sessions.
 ## A. One-time cloud setup (Supabase)
 1. Sign in at https://supabase.com and open your existing project (or create a free one, region: Sydney).
 2. **SQL Editor → New query**. Paste and run each file from `supabase/migrations/` **in filename order**:
-   `…_schema.sql`, `…_automation.sql`, `…_cron.sql`, `…_money_plan.sql`, `…_harden.sql`, `…_realtime.sql` (live updates between devices). Each is safe to run again; none touches your old tables.
+   `…_schema.sql`, `…_automation.sql`, `…_cron.sql`, `…_money_plan.sql`, `…_harden.sql`, `…_realtime.sql` (live updates between devices), `…_mfa.sql` (two-step sign-in enforced by the database). Each is safe to run again; none touches your old tables.
    (A developer session with a Supabase access token can do this step for you — see A8.)
    - If `…_cron.sql` says the extension isn't available: **Database → Extensions**, search `pg_cron`, enable it, run the file again.
 3. **Project Settings → API**: copy the *Project URL* and the *anon / publishable* key.
-4. In the app: **More → Cloud sync & sign in** → paste both → **Connect** → **Create login** (your email + a strong password).
-   Before creating the login: **Authentication → URL Configuration → Site URL** = the app's address
-   (`https://<github-user>.github.io/<repo>/`) so the confirmation email links back to the app.
+4. Create your login in Supabase: **Authentication → Users → Add user** (your email + a strong password; tick
+   *Auto confirm*). The app itself never offers sign-up. Then in the app: **More → Cloud sync & sign in** → sign in →
+   the app walks you through two-step sign-in (an authenticator app) once.
 5. Back in Supabase: **Authentication → Sign In / Providers → turn OFF "Allow new users to sign up"**,
    so nobody else can create a login in your project.
 6. *(Not used — the owner chose a fresh start; see section G.)* Old records could otherwise be imported via **More → Bring across my old records**.
@@ -78,6 +78,22 @@ automatically. The app icon also shows a badge with the number of things waiting
 - **Sign out** uploads anything pending, then removes your money data from that device.
 - Checking for duplicates in Supabase (SQL Editor):
   `select tag, name, count(*) from schedules where not deleted group by 1,2 having count(*) > 1;` (should return nothing).
+
+## J. Sign-in security
+- **Two-step sign-in (MFA):** email + password, then a 6-digit code from an authenticator app (iPhone Passwords,
+  Google/Microsoft Authenticator). Set up once on the first device; each new device asks for the code once and then
+  stays signed in (Supabase refreshes the session; it keeps its two-step level). Enforced by the database
+  (`…_mfa.sql`): once a login has a verified authenticator, a password-only session can't read or write anything.
+- **Face ID / fingerprint lock (optional, per device):** More → Security. Locks on opening and after 5 minutes away;
+  "Use my password instead" (password + code) always works. It protects an unlocked device — the cloud data itself
+  is protected by the password + code.
+- **Lost a device:** on another device, More → Security → *Sign out my other devices*. Consider changing your password
+  (Supabase → Authentication → Users → your user → Send password recovery, or set it there).
+- **Lost the authenticator app and the saved setup key:** in Supabase → **SQL Editor** run
+  `delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'YOUR EMAIL');`
+  then sign in again — the app asks you to set up a new authenticator. (Removes only the second step; no money data
+  is touched.)
+- Keep **Authentication → Sign In / Providers → Allow new users to sign up** OFF.
 
 ## F. For developers
 - Never edit an applied migration's meaning — add a new file. Run `npm run test:sql` (needs local PostgreSQL).

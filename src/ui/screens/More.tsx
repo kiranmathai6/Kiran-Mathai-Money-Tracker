@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { db, today, exportBackup, importBackup } from '../../store/store';
 import { syncState, lastSynced, session } from '../../store/sync';
+import { lockOn } from '../../store/lock';
 import { activeAccounts, accountBalance } from '../../lib/ledger';
 import { Icon } from '../icons';
 import { Amount, Avatar, toast } from '../components';
@@ -107,6 +108,7 @@ export function More() {
       <div class="section-title">Automation & data</div>
       <section class="card flush">
         <MenuRow icon="cloud" title="Cloud sync & sign in" sub={syncSub} onClick={() => openSheet({ type: 'cloud' })} color={s === 'synced' ? 'var(--in)' : s === 'error' ? 'var(--out)' : 'var(--accent)'} />
+        <MenuRow icon="shield" title="Security" sub={lockOn.value ? 'Two-step sign-in · Face ID / fingerprint lock on' : 'Two-step sign-in · Face ID / fingerprint lock'} onClick={() => openSheet({ type: 'security' })} />
         <MenuRow icon="upload" title="Import bank statement" sub="CSV from CommBank or any bank — no duplicates" onClick={() => openSheet({ type: 'import' })} />
         <MenuRow
           icon="download"

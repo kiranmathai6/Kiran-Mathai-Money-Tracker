@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { db, today, upsert, nowIso, uid } from '../../store/store';
-import { getConf, setConf, resetClient, session, signIn, signOut, signUp, syncNow, syncState, syncError, lastSynced } from '../../store/sync';
+import { getConf, setConf, resetClient, session, signIn, signOut, syncNow, syncState, syncError, lastSynced } from '../../store/sync';
 import { parseStatement, planImport, type ImportAction } from '../../lib/csv';
 import { activeAccounts } from '../../lib/ledger';
 import { publicKeyProblem } from '../../lib/keys';
@@ -194,7 +194,6 @@ export function CloudSheet() {
   const [key, setKey] = useState(conf?.key ?? '');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
-  const [mode, setMode] = useState<'in' | 'up'>('in');
   const [busy, setBusy] = useState(false);
   const s = syncState.value;
   const user = session.value?.user;
@@ -240,39 +239,24 @@ export function CloudSheet() {
         )}
         {conf && !user && (
           <>
-            <div class="seg">
-              <button class={mode === 'in' ? 'on' : ''} onClick={() => setMode('in')}>
-                Sign in
-              </button>
-              <button class={mode === 'up' ? 'on' : ''} onClick={() => setMode('up')}>
-                Create login
-              </button>
-            </div>
             <Field label="Email">
               <input class="input" type="email" autoComplete="email" value={email} onInput={(e) => setEmail(e.currentTarget.value.trim())} />
             </Field>
-            <Field label="Password" hint={mode === 'up' ? 'At least 8 characters. Use a password manager if you can.' : undefined}>
-              <input class="input" type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={pw} onInput={(e) => setPw(e.currentTarget.value)} />
+            <Field label="Password">
+              <input class="input" type="password" autoComplete="current-password" value={pw} onInput={(e) => setPw(e.currentTarget.value)} />
             </Field>
             <button
               class="btn primary"
-              disabled={busy || !email || pw.length < (mode === 'up' ? 8 : 1)}
+              disabled={busy || !email || !pw}
               onClick={() =>
                 run(async () => {
-                  if (mode === 'in') {
-                    await signIn(email, pw);
-                    toast('Signed in — syncing');
-                    closeSheet();
-                  } else {
-                    const ok = await signUp(email, pw);
-                    toast(ok ? 'Login created — syncing' : 'Check your email to confirm, then sign in');
-                    if (ok) closeSheet();
-                    else setMode('in');
-                  }
+                  const m = await signIn(email, pw);
+                  if (m === 'ok') toast('Signed in — syncing');
+                  closeSheet(); // the code step (or its one-time setup) takes over the screen
                 })
               }
             >
-              {busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create login'}
+              {busy ? 'Please wait…' : 'Sign in'}
             </button>
           </>
         )}
@@ -285,7 +269,7 @@ export function CloudSheet() {
               </div>
               <div class="kv">
                 <span>Status</span>
-                <span class={s === 'synced' ? 'in' : s === 'error' ? 'out' : ''}>{{ off: 'Off', 'signed-out': 'Signed out', syncing: 'Syncing…', synced: 'Up to date', offline: 'Offline', error: 'Problem' }[s]}</span>
+                <span class={s === 'synced' ? 'in' : s === 'error' ? 'out' : ''}>{{ off: 'Off', 'signed-out': 'Signed out', mfa: 'Waiting for your code', syncing: 'Syncing…', synced: 'Up to date', offline: 'Offline', error: 'Problem' }[s]}</span>
               </div>
               {lastSynced.value && (
                 <div class="kv">

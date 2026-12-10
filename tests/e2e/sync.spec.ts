@@ -3,7 +3,7 @@
  * Uses a local stand-in for Supabase (tests/e2e/fake-supabase.ts) — no real data involved.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { FakeSupabase } from './fake-supabase';
+import { FakeSupabase, totp } from './fake-supabase';
 
 const PORT = 54400;
 const cloud = new FakeSupabase();
@@ -53,12 +53,23 @@ async function openCloud(page: Page) {
   }
 }
 
+/** The 6-digit step after the password: first time ever = set up the authenticator; after that = type its code. */
+async function passCode(page: Page) {
+  const setupKey = page.locator('.setup-key');
+  const askCode = page.getByRole('heading', { name: 'Enter your code' });
+  await expect(setupKey.or(askCode)).toBeVisible();
+  const secret = (await setupKey.isVisible()) ? (await setupKey.innerText()).trim() : cloud.secretOf(EMAIL)!;
+  await page.getByLabel('6-digit code').fill(totp(secret));
+  await expect(page.getByLabel('6-digit code')).toHaveCount(0);
+}
+
 async function signIn(page: Page, create = false) {
+  if (create && !cloud.secretOf(EMAIL) && ![...cloud.users.values()].some((u) => u.email === EMAIL)) cloud.addUser(EMAIL, PW);
   await openCloud(page);
-  if (create) await page.locator('.seg').getByRole('button', { name: 'Create login' }).click();
   await page.locator('input[type=email]').fill(EMAIL);
   await page.locator('input[type=password]').fill(PW);
   await page.locator('.sheet button.btn.primary').click();
+  await passCode(page);
 }
 
 /** The owner's setup (amounts in the app only — these are test values). */
@@ -304,4 +315,119 @@ test('a Splitwise-style debt added on the phone reaches the cloud and the laptop
   expect([...laptop.errors, ...phone.errors]).toEqual([]);
   await laptop.ctx.close();
   await phone.ctx.close();
+});
+
+test('two-step sign-in: a password alone gets nothing, the code does, and the device then stays signed in', async ({ browser }) => {
+  const laptop = await device(browser, 'laptop');
+  await signIn(laptop.page, true); // first time: sets up the authenticator
+  await setUp(laptop.page);
+  await expectOneOfEverything();
+  expect(cloud.secretOf(EMAIL)).toBeTruthy();
+
+  const phone = await device(browser, 'phone');
+  await openCloud(phone.page);
+  await expect(phone.page.getByRole('button', { name: 'Create login' })).toHaveCount(0); // sign-ups are off
+  await phone.page.locator('input[type=email]').fill(EMAIL);
+  await phone.page.locator('input[type=password]').fill(PW);
+  await phone.page.locator('.sheet button.btn.primary').click();
+  // password accepted, but nothing is shown or synced until the code is entered
+  await expect(phone.page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  await expect(phone.page.getByLabel('Safe to spend')).toHaveCount(0);
+  await phone.page.getByLabel('6-digit code').fill('000000');
+  await expect(phone.page.getByText(/That code didn’t work/)).toBeVisible();
+  await expect(phone.page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  await phone.page.waitForTimeout(2000);
+  expect(cloud.writes.filter((w) => w.aal !== 'aal2')).toEqual([]); // the half-signed-in phone never wrote anything
+
+  await phone.page.getByLabel('6-digit code').fill(totp(cloud.secretOf(EMAIL)!));
+  await expect(phone.page.getByLabel('Safe to spend')).toBeVisible();
+  await expectAppShowsOne(phone.page);
+
+  // opening the app again later: straight in, no password, no code
+  for (const p of [phone.page, laptop.page]) {
+    await p.reload();
+    await expect(p.getByLabel('Safe to spend')).toBeVisible();
+    await expect(p.getByRole('heading', { name: 'Enter your code' })).toHaveCount(0);
+  }
+  await expectOneOfEverything();
+  expect([...laptop.errors, ...phone.errors]).toEqual([]);
+  await laptop.ctx.close();
+  await phone.ctx.close();
+});
+
+test('Face ID / fingerprint lock: on when opened, after time away, with password + code as the fallback', async ({ browser }) => {
+  const laptop = await device(browser, 'laptop');
+  const page = laptop.page;
+  const cdp = await laptop.ctx.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  await signIn(page, true);
+  // straight after setting up two-step sign-in, the lock is offered
+  await expect(page.getByText('Unlock with Face ID or fingerprint?')).toBeVisible();
+  await page.locator('.sheet').getByRole('button', { name: 'Turn on' }).click();
+  await expect(page.getByText('Face ID / fingerprint lock is on')).toBeVisible();
+  await setUp(page);
+
+  // reopening: the lock asks first; a recognised face/finger opens the app
+  await page.reload();
+  await expect(page.getByLabel('Safe to spend')).toBeVisible();
+
+  // not recognised: stays locked, nothing shown
+  await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false });
+  await page.reload();
+  await expect(page.getByRole('dialog', { name: 'Mathai Money is locked' })).toBeVisible();
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByRole('dialog', { name: 'Mathai Money is locked' })).toBeVisible();
+  await expect(page.getByLabel('Safe to spend')).toHaveCount(0);
+  // fallback: password + code
+  await page.getByRole('button', { name: 'Use my password instead' }).click();
+  await page.locator('input[type=password]').fill(PW);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('6-digit code').fill(totp(cloud.secretOf(EMAIL)!));
+  await expect(page.getByLabel('Safe to spend')).toBeVisible();
+
+  // away for 6 minutes → locked again when coming back (finger not on the sensor yet, so it stays locked)
+  const setVisibility = (v: 'hidden' | 'visible') =>
+    page.evaluate((state) => {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, v);
+  await setVisibility('hidden');
+  await page.clock.setFixedTime(new Date(NOW.getTime() + 6 * 60_000));
+  await setVisibility('visible');
+  await expect(page.getByRole('dialog', { name: 'Mathai Money is locked' })).toBeVisible();
+  await expect(page.getByLabel('Safe to spend')).toHaveCount(0);
+  await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: true });
+  // the lock may already be asking (then it opens by itself); otherwise tap Unlock
+  await page.getByRole('button', { name: 'Unlock' }).click({ timeout: 2000 }).catch(() => {});
+  await expect(page.getByLabel('Safe to spend')).toBeVisible();
+
+  // turning it off
+  await page.goto('./#/more');
+  await page.getByText('Security', { exact: true }).click();
+  await expect(page.locator('.sheet')).toContainText('On ✓');
+  await page.locator('.sheet').getByRole('button', { name: 'Turn off' }).click();
+  await page.goto('./#/home');
+  await page.reload();
+  await expect(page.getByLabel('Safe to spend')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Mathai Money is locked' })).toHaveCount(0);
+  expect(laptop.errors).toEqual([]);
+  await laptop.ctx.close();
+});
+
+test('if two-step sign-in is switched off in Supabase, the owner is never stuck', async ({ browser }) => {
+  cloud.mfaDisabled = true;
+  cloud.addUser(EMAIL, PW);
+  const laptop = await device(browser, 'laptop');
+  await openCloud(laptop.page);
+  await laptop.page.locator('input[type=email]').fill(EMAIL);
+  await laptop.page.locator('input[type=password]').fill(PW);
+  await laptop.page.locator('.sheet button.btn.primary').click();
+  await expect(laptop.page.getByText(/Two-step sign-in is switched off in your Supabase settings/)).toBeVisible();
+  await laptop.page.getByRole('button', { name: 'Continue without it for now' }).click();
+  await setUp(laptop.page);
+  await expectOneOfEverything();
+  await laptop.ctx.close();
 });

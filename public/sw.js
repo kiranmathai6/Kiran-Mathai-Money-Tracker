@@ -1,7 +1,7 @@
 /* Mathai Money service worker: makes the app open instantly and work offline.
    Strategy: app files are cached; navigation falls back to the cached app shell.
    Supabase (data) requests are never cached here — the app keeps its own copy of your data. */
-const CACHE = 'mm-shell-v4';
+const CACHE = 'mm-shell-v5';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg'])).then(() => self.skipWaiting()));
 });

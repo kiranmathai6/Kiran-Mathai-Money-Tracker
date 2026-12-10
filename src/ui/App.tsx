@@ -3,7 +3,9 @@ import { DeletedSheet } from './sheets/DeletedSheet';
 import { settings, DEMO, db, today } from '../store/store';
 import { Icon } from './icons';
 import { Toast, toast } from './components';
-import { adoptedNotice } from '../store/sync';
+import { adoptedNotice, mfaState, session } from '../store/sync';
+import { locked } from '../store/lock';
+import { LockScreen, MfaGate, SecuritySheet } from './Security';
 import { route, sheet, openSheet, type Tab } from './state';
 import { setBadge } from '../store/push';
 import { Home } from './screens/Home';
@@ -83,6 +85,8 @@ function Sheets() {
       return <SettingsSheet />;
     case 'help':
       return <HelpSheet />;
+    case 'security':
+      return <SecuritySheet offer={s.offer} />;
     default:
       return null;
   }
@@ -111,6 +115,24 @@ export function App() {
     // from the payday reminder notification
     if (route.value.params.get('pay') === '1' && st.onboarded) openSheet({ type: 'pay' });
   }, [route.value]);
+
+  // security first: the device lock, then the 6-digit code step — nothing else shows until they're done
+  if (locked.value) {
+    return (
+      <>
+        <LockScreen />
+        <Toast />
+      </>
+    );
+  }
+  if (session.value && (mfaState.value === 'needs-code' || mfaState.value === 'needs-setup')) {
+    return (
+      <>
+        <MfaGate />
+        <Toast />
+      </>
+    );
+  }
 
   if (!st.onboarded) {
     return (
