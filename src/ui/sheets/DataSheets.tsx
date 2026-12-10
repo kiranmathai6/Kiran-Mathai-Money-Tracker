@@ -64,6 +64,7 @@ export function ImportSheet() {
               source: 'schedule',
               schedule_id: sched?.id ?? null,
               import_ref: a.row.ref,
+              loan_id: null,
               updated_at: now,
               deleted: false,
             };
@@ -85,6 +86,7 @@ export function ImportSheet() {
           source: 'import',
           schedule_id: null,
           import_ref: a.row.ref,
+          loan_id: null,
           updated_at: now,
           deleted: false,
         });

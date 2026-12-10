@@ -7,7 +7,8 @@ import { signal, computed } from '@preact/signals';
 import { todayAdelaide } from '../lib/dates';
 import { defaultCategories, defaultSettings } from '../lib/defaults';
 import { generateDue } from '../lib/schedule';
-import { emptyDB, TABLES, type BaseRow, type DB, type Settings, type TableName } from '../lib/types';
+import { loanCaps } from '../lib/loans';
+import { emptyDB, TABLES, withDefaults, type BaseRow, type DB, type Settings, type TableName } from '../lib/types';
 
 /** Demo mode (?demo in the address) uses separate storage and never touches real data. */
 export const DEMO =
@@ -49,7 +50,7 @@ export function loadLocal(): boolean {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<DB>;
       const fresh = emptyDB();
-      for (const t of TABLES) (fresh as any)[t] = Array.isArray(parsed[t]) ? parsed[t] : [];
+      for (const t of TABLES) (fresh as any)[t] = Array.isArray(parsed[t]) ? (parsed[t] as BaseRow[]).map((r) => withDefaults(t, r)) : [];
       db.value = fresh;
       dirty.value = new Set(JSON.parse(localStorage.getItem(DIRTY_KEY) || '[]'));
       return true;
@@ -111,7 +112,8 @@ export function mergeRemote(table: TableName, rows: BaseRow[]) {
   const next = { ...db.value };
   const arr = [...(next[table] as BaseRow[])];
   const index = new Map(arr.map((r, i) => [r.id, i]));
-  for (const remote of rows) {
+  for (const r0 of rows) {
+    const remote = withDefaults(table, r0);
     const i = index.get(remote.id);
     if (i === undefined) {
       index.set(remote.id, arr.length);
@@ -149,7 +151,7 @@ export function runAutomation(): number {
   const t = todayAdelaide();
   today.value = t;
   const ids = new Set(db.value.transactions.map((x) => x.id));
-  const created = generateDue(db.value.schedules, ids, t, nowIso());
+  const created = generateDue(db.value.schedules, ids, t, nowIso(), loanCaps(db.value));
   if (created.length) upsert('transactions', created);
   return created.length;
 }

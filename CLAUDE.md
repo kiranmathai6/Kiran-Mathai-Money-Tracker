@@ -10,7 +10,9 @@ test thoroughly, explain in plain English. **The repository is PUBLIC.**
 - **Never make destructive database changes.** Migrations are additive and re-runnable. The app never
   hard-deletes rows (soft delete `deleted = true`), and `authenticated` has no DELETE grant.
   The v1 tables (`banks`, `expenses`, `income`, `expense_categories`, `income_categories`,
-  `recurring_expenses`) must never be altered or dropped.
+  `recurring_expenses`) must never be altered or dropped. **Single owner-approved exception:** the owner asked for a
+  fresh start with no backup — `supabase/one-off/fresh-start-2-delete.sql` empties and locks those tables, and may be
+  run only after showing the owner `fresh-start-1-preview.sql` output and getting final confirmation (RUNBOOK §G).
 - **No paid services** without the owner's approval. Everything runs on free tiers (GitHub Pages/Actions, Supabase free).
 - **Production changes need the owner's approval**: work on a branch; `main` deploys to the live site.
 - Currency AUD, time zone `Australia/Adelaide` everywhere. Dates are `'YYYY-MM-DD'` strings; money is integer cents.
@@ -30,9 +32,12 @@ Open `http://localhost:5173/?demo` for the app with fictional sample data (separ
 ## Architecture (see docs/ARCHITECTURE.md)
 - Vite + TypeScript + Preact + @preact/signals. No UI library; charts are hand-written SVG (`src/ui/components.tsx`).
 - `src/lib/` — **pure, tested** logic: `dates` (Adelaide), `money` (cents), `schedule` (recurrence engine),
-  `planner` (safe-to-spend, forecast, budgets, goals, loans), `insights`, `periods`, `ledger`, `csv` (bank import),
+  `planner` (safe-to-spend + horizons, forecast, pay history, budgets, goals, loans), `coach` (weekly money plan, learned
+  budgets, savings suggestion, emergency fund, joint savings), `loans` (fixed-total loan tracker + repayment caps),
+  `insights`, `periods`, `ledger`, `csv` (bank import),
   `categorise`, `legacy` (v1 import), `demo`.
 - `src/store/store.ts` — whole DB in a signal, persisted to localStorage, `dirty` set for sync, `runAutomation()`.
+- `src/store/push.ts` — Web Push subscribe/unsubscribe, app badge. Sending: `.github/workflows/reminders.yml` + `scripts/send-reminders.mjs`.
 - `src/store/sync.ts` — Supabase: per-row upsert of dirty rows; pull by server `synced_at`; newer `updated_at` wins.
 - `src/ui/` — `App.tsx` (shell, routing via hash `#/tab?params`), `screens/*`, `sheets/*` (bottom-sheet forms), `actions.ts`.
 - `supabase/migrations/` — schema + RLS, automation (`mm_occurrences`, `mm_generate_due`, `mm_health`,
@@ -40,6 +45,7 @@ Open `http://localhost:5173/?demo` for the app with fictional sample data (separ
 
 ## The schedule engine exists twice — keep them identical
 `src/lib/schedule.ts` (app) and `mm_occurrences` in `supabase/migrations/*_automation.sql` (database).
+Fixed-total loan repayments are capped at what's still owed in BOTH (`loanCaps` ↔ `mm_generate_due`).
 Occurrence ids are deterministic: `${schedule_id}_${YYYY-MM-DD}` so app + server never duplicate.
 Skipped/deleted occurrences stay as rows (`status = 'skipped'`) so they're never re-created.
 `npm run test:sql` compares 400 random schedules between the two — run it after touching either.
@@ -58,6 +64,10 @@ Skipped/deleted occurrences stay as rows (`status = 'skipped'`) so they're never
 - Repository **Variables** (not secrets): `SUPABASE_URL`, `SUPABASE_ANON_KEY`. **Secrets**: `SUPABASE_DB_URL`, `BACKUP_PASSPHRASE`.
 - The previous app is kept at `public/legacy/index.html` (served at `/legacy/`) as a fallback.
 
+## Owner's setup (lives only in the app/database — never in the repo)
+Weekly pay that varies (entered on payday, never estimated), fortnightly rent, a fixed-total family loan with monthly
+repayments, weekly joint savings with a partner. Personal figures are entered in-app (onboarding / Plan) only.
+
 ## Status / next ideas
-See docs/TRANSFORMATION_PLAN.md (plan + progress). Candidate next steps: push notifications for bills
-(Web Push via a Supabase Edge Function), email summaries (needs approval for a mail provider), receipt photos.
+See docs/TRANSFORMATION_PLAN.md (plan + progress). Candidate next steps: email summaries (needs approval for a mail
+provider), receipt photos, bank feeds (paid).

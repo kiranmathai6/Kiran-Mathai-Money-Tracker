@@ -5,7 +5,7 @@ import { accountBalance } from '../lib/ledger';
 import { occurrenceId, makeOccurrenceTxn } from '../lib/schedule';
 import { rulePatternFor, normalisePayee } from '../lib/categorise';
 import { money } from '../lib/money';
-import type { Account, Schedule, Txn } from '../lib/types';
+import type { Account, Loan, Schedule, Txn } from '../lib/types';
 import type { Projected } from '../lib/schedule';
 
 export function newTxn(p: Partial<Txn> = {}): Txn {
@@ -24,10 +24,11 @@ export function newTxn(p: Partial<Txn> = {}): Txn {
     source: 'manual',
     schedule_id: null,
     import_ref: null,
+    loan_id: null,
     updated_at: nowIso(),
     deleted: false,
     ...p,
-  };
+  } as Txn;
 }
 
 export function saveTxn(t: Txn, original?: Txn) {
@@ -57,7 +58,7 @@ export function confirmTxn(t: Txn, amount?: number) {
 }
 
 export function confirmAllPending() {
-  const p = db.value.transactions.filter((t) => !t.deleted && t.status === 'pending' && t.date <= today.value);
+  const p = db.value.transactions.filter((t) => !t.deleted && t.status === 'pending' && t.date <= today.value && t.amount_cents > 0); // pay waiting for its amount is entered separately
   upsert('transactions', p.map((t) => ({ ...t, status: 'confirmed' as const })));
   toast(`${p.length} confirmed`);
 }
@@ -177,3 +178,128 @@ export function payeeSuggestions(prefix: string, kind: Txn['kind']): { payee: st
 }
 
 export { occurrenceId };
+
+/* ---------------- Money plan actions ---------------- */
+
+export function catIdByName(kind: 'expense' | 'income', re: RegExp): string | null {
+  return db.value.categories.find((c) => !c.deleted && c.kind === kind && re.test(c.name))?.id ?? null;
+}
+
+/** Record this payday's actual pay (fills in the automatic "amount varies" entry). */
+export function enterPay(entry: Txn | null, cents: number, date?: string) {
+  const sched = db.value.schedules.find((s) => !s.deleted && s.is_payday);
+  const t: Txn = entry
+    ? { ...entry, amount_cents: cents, status: 'confirmed', date: date ?? entry.date }
+    : newTxn({ kind: 'income', amount_cents: cents, date: date ?? today.value, payee: sched?.name ?? 'Pay', category_id: sched?.category_id ?? catIdByName('income', /salary|pay|wage/i), account_id: sched?.account_id || newTxn().account_id });
+  upsert('transactions', t);
+  toast(`Pay of ${money(cents)} added — your plan is updated`, entry ? { label: 'Undo', run: () => upsert('transactions', { ...entry }) } : undefined);
+}
+
+export interface FixedLoanInput {
+  loan: Loan;
+  regular: number;
+  freq: 'weekly' | 'fortnightly' | 'monthly';
+  nextDate: string;
+  accountId: string;
+}
+
+/** Save a fixed-total loan and its repayment schedule (created or updated together). */
+export function saveFixedLoan({ loan, regular, freq, nextDate, accountId }: FixedLoanInput) {
+  const existing = loan.schedule_id ? db.value.schedules.find((s) => s.id === loan.schedule_id) : undefined;
+  const rhythm = { freq: (freq === 'monthly' ? 'monthly' : 'weekly') as Schedule['freq'], interval: freq === 'fortnightly' ? 2 : 1 };
+  let schedule: Schedule;
+  if (existing) {
+    const moved = existing.anchor_date !== nextDate || existing.freq !== rhythm.freq || existing.interval !== rhythm.interval;
+    schedule = {
+      ...existing,
+      name: loan.name,
+      amount_cents: regular,
+      account_id: accountId,
+      ...rhythm,
+      anchor_date: moved ? nextDate : existing.anchor_date,
+      month_day: null,
+      // a changed rhythm only applies from now on — never back-fills
+      generate_from: moved ? (nextDate > today.value ? nextDate : today.value) : existing.generate_from,
+      paused: false,
+      deleted: false,
+    };
+  } else {
+    schedule = newSchedule({
+      name: loan.name,
+      kind: 'expense',
+      tag: 'loan',
+      amount_cents: regular,
+      account_id: accountId,
+      category_id: catIdByName('expense', /loan/i),
+      ...rhythm,
+      anchor_date: nextDate,
+      generate_from: nextDate > today.value ? nextDate : today.value,
+      auto_confirm: true,
+      set_aside: true,
+    });
+  }
+  upsert('schedules', schedule);
+  upsert('loans', { ...loan, mode: 'fixed', schedule_id: schedule.id, repayment_cents: regular, repayment_freq: freq, name: loan.name.trim() });
+  runAutomation();
+  toast('Loan saved');
+}
+
+export function addExtraRepayment(loan: Loan, cents: number, date: string, accountId: string) {
+  const t = newTxn({ kind: 'expense', amount_cents: cents, date, account_id: accountId, payee: `${loan.name} — extra repayment`, category_id: catIdByName('expense', /loan/i), loan_id: loan.id });
+  upsert('transactions', t);
+  toast(`Extra ${money(cents)} repaid 💪`, { label: 'Undo', run: () => upsert('transactions', { ...t, deleted: true }) });
+}
+
+export interface JointInput {
+  name: string;
+  amount: number;
+  freq: 'weekly' | 'fortnightly' | 'monthly';
+  nextDate: string;
+  fromAccountId: string;
+  startingBalance: number;
+}
+
+/** Joint savings = a joint account + a regular transfer into it (a transfer is savings, not spending). */
+export function setupJoint(j: JointInput) {
+  const now = nowIso();
+  const accounts = db.value.accounts.filter((a) => !a.deleted);
+  const acc: Account = { id: uid(), name: j.name.trim() || 'Joint savings', type: 'savings', opening_cents: j.startingBalance, include_in_spendable: false, archived: false, sort: accounts.length, color: '#EC4899', joint: true, updated_at: now, deleted: false };
+  upsert('accounts', acc);
+  if (j.amount > 0) {
+    upsert(
+      'schedules',
+      newSchedule({
+        name: acc.name,
+        kind: 'transfer',
+        tag: 'savings',
+        amount_cents: j.amount,
+        account_id: j.fromAccountId,
+        to_account_id: acc.id,
+        category_id: null,
+        freq: j.freq === 'monthly' ? 'monthly' : 'weekly',
+        interval: j.freq === 'fortnightly' ? 2 : 1,
+        anchor_date: j.nextDate,
+        generate_from: j.nextDate > today.value ? j.nextDate : today.value,
+        auto_confirm: true,
+        set_aside: false,
+      }),
+    );
+  }
+  runAutomation();
+  toast(`${acc.name} set up`);
+  return acc;
+}
+
+/** Archive a loan: hides it and stops its repayments from today. Past repayments are kept. */
+export function archiveLoan(loan: Loan) {
+  const s = loan.schedule_id ? db.value.schedules.find((x) => x.id === loan.schedule_id) : undefined;
+  upsert('loans', { ...loan, archived: true });
+  if (s && !s.end_date) upsert('schedules', { ...s, end_date: today.value });
+  toast(`${loan.name} archived`, {
+    label: 'Undo',
+    run: () => {
+      upsert('loans', { ...loan });
+      if (s) upsert('schedules', { ...s });
+    },
+  });
+}

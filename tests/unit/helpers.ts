@@ -33,11 +33,11 @@ export function sched(p: Partial<Schedule> & Pick<Schedule, 'id' | 'anchor_date'
 }
 
 export function acc(p: Partial<Account> & Pick<Account, 'id'>): Account {
-  return { name: p.id, type: 'everyday', opening_cents: 0, include_in_spendable: true, archived: false, sort: 0, color: '#000', updated_at: NOW, deleted: false, ...p };
+  return { name: p.id, type: 'everyday', opening_cents: 0, include_in_spendable: true, archived: false, sort: 0, color: '#000', joint: false, updated_at: NOW, deleted: false, ...p };
 }
 
 export function txn(p: Partial<Txn> & Pick<Txn, 'id' | 'date' | 'amount_cents'>): Txn {
-  return { kind: 'expense', account_id: 'a1', to_account_id: null, category_id: 'c1', payee: '', note: '', status: 'confirmed', source: 'manual', schedule_id: null, import_ref: null, updated_at: NOW, deleted: false, ...p };
+  return { kind: 'expense', account_id: 'a1', to_account_id: null, category_id: 'c1', payee: '', note: '', status: 'confirmed', source: 'manual', schedule_id: null, import_ref: null, loan_id: null, updated_at: NOW, deleted: false, ...p };
 }
 
 export function makeDB(p: Partial<DB> = {}): DB {

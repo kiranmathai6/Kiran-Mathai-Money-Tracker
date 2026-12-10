@@ -1,8 +1,9 @@
 import { useEffect } from 'preact/hooks';
-import { settings, DEMO } from '../store/store';
+import { settings, DEMO, db, today } from '../store/store';
 import { Icon } from './icons';
 import { Toast } from './components';
 import { route, sheet, openSheet, type Tab } from './state';
+import { setBadge } from '../store/push';
 import { Home } from './screens/Home';
 import { Activity } from './screens/Activity';
 import { Plan } from './screens/Plan';
@@ -13,6 +14,7 @@ import { TxnSheet } from './sheets/TxnSheet';
 import { ScheduleSheet } from './sheets/ScheduleSheet';
 import { AccountSheet, BudgetSheet, CategorySheet, GoalAddSheet, GoalSheet, HelpSheet, LoanSheet, ReconcileSheet, SettingsSheet } from './sheets/Forms';
 import { CloudSheet, ImportSheet, LegacySheet } from './sheets/DataSheets';
+import { ExtraRepaymentSheet, FixedLoanSheet, JointSetupSheet, PaySheet } from './sheets/MoneySheets';
 
 const NAV: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'home', label: 'Home', icon: 'home' },
@@ -60,7 +62,15 @@ function Sheets() {
     case 'goal-add':
       return <GoalAddSheet key={k} goal={s.goal} />;
     case 'loan':
-      return <LoanSheet key={k} loan={s.loan} />;
+      return s.loan?.mode === 'fixed' ? <FixedLoanSheet key={k} loan={s.loan} /> : <LoanSheet key={k} loan={s.loan} />;
+    case 'loan-fixed':
+      return <FixedLoanSheet key={k} loan={s.loan} />;
+    case 'loan-extra':
+      return <ExtraRepaymentSheet key={k} loan={s.loan} />;
+    case 'pay':
+      return <PaySheet key={k} entry={s.entry} />;
+    case 'joint-setup':
+      return <JointSetupSheet key={k} />;
     case 'import':
       return <ImportSheet />;
     case 'legacy':
@@ -83,9 +93,14 @@ export function App() {
   useEffect(() => {
     document.body.classList.toggle('blur-amounts', st.hide_amounts);
   }, [st.hide_amounts]);
+  // app icon badge: pay to enter + automatic entries to confirm
+  const waiting = db.value.transactions.filter((x) => !x.deleted && x.status === 'pending' && x.date <= today.value).length;
+  useEffect(() => setBadge(waiting), [waiting]);
   useEffect(() => {
     // home-screen shortcut "Add transaction"
     if (route.value.params.get('add') === '1' && st.onboarded) openSheet({ type: 'txn' });
+    // from the payday reminder notification
+    if (route.value.params.get('pay') === '1' && st.onboarded) openSheet({ type: 'pay' });
   }, [route.value]);
 
   if (!st.onboarded) {

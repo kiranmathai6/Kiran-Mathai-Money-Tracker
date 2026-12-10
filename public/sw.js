@@ -1,7 +1,7 @@
 /* Mathai Money service worker: makes the app open instantly and work offline.
    Strategy: app files are cached; navigation falls back to the cached app shell.
    Supabase (data) requests are never cached here — the app keeps its own copy of your data. */
-const CACHE = 'mm-shell-v2';
+const CACHE = 'mm-shell-v3';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg'])).then(() => self.skipWaiting()));
 });
@@ -21,4 +21,25 @@ self.addEventListener('fetch', (e) => {
   }
   // hashed assets & fonts: cache first
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return r; })));
+});
+
+/* Reminders (payday, bills due tomorrow) sent by the scheduled GitHub "reminders" job. */
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Mathai Money', {
+    body: d.body || '',
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    tag: d.tag || 'mm',
+    data: { url: d.url || './#/home' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './#/home', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if ('focus' in c) { c.navigate(url).catch(() => {}); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

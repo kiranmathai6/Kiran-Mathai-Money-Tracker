@@ -56,7 +56,7 @@ export function convertLegacy(src: LegacyData, existing: DB, now: string): Legac
     if (accByName.has(k)) return accByName.get(k)!;
     const id = 'legacy-acc-' + slug(n);
     accByName.set(k, id);
-    accounts.push({ id, name: n, type: 'everyday', opening_cents: opening, include_in_spendable: true, archived: false, sort: existing.accounts.length + accounts.length, color: '#6366F1', updated_at: now, deleted: false });
+    accounts.push({ id, name: n, type: 'everyday', opening_cents: opening, include_in_spendable: true, archived: false, sort: existing.accounts.length + accounts.length, color: '#6366F1', joint: false, updated_at: now, deleted: false });
     return id;
   };
   const category = (kind: 'expense' | 'income', name: string | undefined): string | null => {
@@ -104,6 +104,7 @@ export function convertLegacy(src: LegacyData, existing: DB, now: string): Legac
       source: 'legacy',
       schedule_id: null,
       import_ref: null,
+      loan_id: null,
       updated_at: now,
       deleted: false,
     });
@@ -129,6 +130,7 @@ export function convertLegacy(src: LegacyData, existing: DB, now: string): Legac
       source: 'legacy',
       schedule_id: null,
       import_ref: null,
+      loan_id: null,
       updated_at: now,
       deleted: false,
     });

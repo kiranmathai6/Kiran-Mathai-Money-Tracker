@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { db, today, settings } from '../../store/store';
 import { buckets, periodContaining, periodLabel, shiftPeriod, type Period, type PeriodType } from '../../lib/periods';
-import { totalsBetween, live } from '../../lib/ledger';
+import { totalsBetween, personalTxns } from '../../lib/ledger';
 import { compareCategories, comparableEnd, generateInsights, unusualTransactions } from '../../lib/insights';
 import { forecast, periodPrefs } from '../../lib/planner';
 import { displayDate, isValidISODate } from '../../lib/dates';
@@ -30,13 +30,14 @@ function Spending({ per, setPer }: { per: Period; setPer: (p: Period) => void })
   const d = db.value;
   const t = today.value;
   const prefs = periodPrefs(d);
-  const tot = totalsBetween(d.transactions, per.start, per.end);
+  const mine = personalTxns(d);
+  const tot = totalsBetween(mine, per.start, per.end);
   const prevPer = shiftPeriod(per, -1, prefs);
-  const prev = totalsBetween(d.transactions, prevPer.start, comparableEnd(prevPer, per, t));
+  const prev = totalsBetween(mine, prevPer.start, comparableEnd(prevPer, per, t));
   const bks = buckets(per);
-  const inc = bks.map((b) => totalsBetween(d.transactions, b.start, b.end).income);
-  const exp = bks.map((b) => totalsBetween(d.transactions, b.start, b.end).expenses);
-  const rows = compareCategories(d.transactions, per, prefs, 4, t).filter((r) => r.current > 0);
+  const inc = bks.map((b) => totalsBetween(mine, b.start, b.end).income);
+  const exp = bks.map((b) => totalsBetween(mine, b.start, b.end).expenses);
+  const rows = compareCategories(mine, per, prefs, 4, t).filter((r) => r.current > 0);
   const donut = rows.slice(0, 8).map((r) => ({ value: r.current, color: catOf(r.category_id)?.color ?? '#94A3B8', label: catOf(r.category_id)?.name ?? 'Uncategorised' }));
   if (rows.length > 8) donut.push({ value: rows.slice(8).reduce((s, r) => s + r.current, 0), color: '#CBD5E1', label: 'Other' });
   const insights = generateInsights(d, t, per).filter((i) => !['pending', 'low', 'subs'].includes(i.id));
@@ -48,11 +49,11 @@ function Spending({ per, setPer }: { per: Period; setPer: (p: Period) => void })
     history.unshift(h);
     h = shiftPeriod(h, -1, prefs);
   }
-  const hist = history.map((p) => ({ p, ...totalsBetween(d.transactions, p.start, p.end) }));
+  const hist = history.map((p) => ({ p, ...totalsBetween(mine, p.start, p.end) }));
   const hmax = Math.max(1, ...hist.map((x) => Math.max(x.income, x.expenses)));
   // top payees
   const payees = new Map<string, { name: string; cents: number; n: number }>();
-  for (const x of live(d.transactions)) {
+  for (const x of mine) {
     if (x.kind !== 'expense' || x.date < per.start || x.date > per.end || !x.payee) continue;
     const k = normalisePayee(x.payee) || x.payee;
     const e = payees.get(k) ?? { name: x.payee, cents: 0, n: 0 };

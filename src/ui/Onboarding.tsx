@@ -9,7 +9,7 @@ import { accountBalance } from '../lib/ledger';
 import { Icon } from './icons';
 import { Field, MoneyInput, Seg, toast, ToggleRow } from './components';
 import { openSheet } from './state';
-import { newSchedule } from './actions';
+import { newSchedule, saveFixedLoan, setupJoint } from './actions';
 
 function nextWeekday(from: string, wd: number) {
   return addDays(from, (wd - weekday(from) + 7) % 7);
@@ -22,13 +22,22 @@ export function Onboarding() {
   const [accName, setAccName] = useState('Everyday account');
   const [accBal, setAccBal] = useState('');
   const [payAmt, setPayAmt] = useState('');
-  const [payVaries, setPayVaries] = useState(false);
+  const [payVaries, setPayVaries] = useState(true);
   const [payDay, setPayDay] = useState(2);
   const [payDate, setPayDate] = useState(nextWeekday(t, 2));
   const [payFreq, setPayFreq] = useState<'1' | '2'>('1');
   const [rentAmt, setRentAmt] = useState('');
   const [rentFreq, setRentFreq] = useState<'weekly' | 'fortnightly' | 'monthly'>('fortnightly');
   const [rentDate, setRentDate] = useState(t);
+  const [loanName, setLoanName] = useState('');
+  const [loanTotal, setLoanTotal] = useState('');
+  const [loanPrior, setLoanPrior] = useState('');
+  const [loanPriorDate, setLoanPriorDate] = useState('');
+  const [loanReg, setLoanReg] = useState('');
+  const [loanNext, setLoanNext] = useState(t);
+  const [jointAmt, setJointAmt] = useState('');
+  const [jointDay, setJointDay] = useState(weekday(t));
+  const [jointNext, setJointNext] = useState(t);
 
   const importLegacy = () => {
     if (!legacy) return;
@@ -58,8 +67,8 @@ export function Onboarding() {
   const rentCat = () => db.value.categories.find((c) => !c.deleted && c.kind === 'expense' && /rent/i.test(c.name))?.id ?? null;
 
   const savePay = () => {
-    const c = toCents(payAmt);
-    if (!(c > 0)) return toast('Enter your usual pay');
+    const c = payVaries ? 0 : toCents(payAmt);
+    if (!payVaries && !(c > 0)) return toast('Enter your pay');
     const s = newSchedule({ name: 'Salary', kind: 'income', tag: 'salary', amount_cents: c, amount_varies: payVaries, auto_confirm: !payVaries, account_id: accountId() ?? '', category_id: salaryCat(), freq: 'weekly', interval: Number(payFreq), anchor_date: payDate, is_payday: true, set_aside: false, generate_from: t });
     upsert('schedules', s);
     updateSettings({ week_start: weekday(payDate) });
@@ -78,12 +87,38 @@ export function Onboarding() {
     setStep(4);
   };
 
+  const saveLoan = (skip = false) => {
+    if (!skip) {
+      const tc = toCents(loanTotal);
+      const rc = toCents(loanReg);
+      if (!(tc > 0) || !(rc > 0)) return toast('Enter the total and the repayment, or skip');
+      saveFixedLoan({
+        loan: { id: uid(), name: loanName.trim() || 'Loan', mode: 'fixed', total_cents: tc, prior_paid_cents: toCents(loanPrior || '0') || 0, prior_paid_date: isValidISODate(loanPriorDate) ? loanPriorDate : null, balance_cents: 0, balance_date: t, annual_rate: 0, repayment_cents: rc, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: nowIso(), deleted: false },
+        regular: rc,
+        freq: 'monthly',
+        nextDate: loanNext,
+        accountId: accountId() ?? '',
+      });
+    }
+    setStep(5);
+  };
+
+  const saveJoint = (skip = false) => {
+    if (!skip) {
+      const c = toCents(jointAmt);
+      if (!(c > 0)) return toast('Enter your contribution, or skip');
+      setupJoint({ name: 'Joint savings', amount: c, freq: 'weekly', nextDate: jointNext, fromAccountId: accountId() ?? '', startingBalance: 0 });
+    }
+    runAutomation();
+    setStep(6);
+  };
+
   const finish = () => {
     updateSettings({ onboarded: true });
     location.hash = '#/home';
   };
 
-  const steps = 5;
+  const steps = 7;
   return (
     <div class="onb">
       <div class="steps" aria-hidden="true">
@@ -160,12 +195,14 @@ export function Onboarding() {
       {step === 2 && (
         <div class="fade-in">
           <h1>Your pay</h1>
-          <p class="lead">It'll be added automatically every payday — you never type it in again.</p>
+          <p class="lead">{payVaries ? 'Every payday the app asks what you were paid — one quick entry, and your whole plan updates. No guessing.' : "It'll be added automatically every payday."}</p>
           <div class="fields">
-            <Field label="Usual take-home pay">
-              <MoneyInput value={payAmt} onInput={setPayAmt} autoFocus />
-            </Field>
-            <ToggleRow title="It changes each time" sub="You'll get a quick prompt to confirm the exact amount" checked={payVaries} onChange={setPayVaries} />
+            <ToggleRow title="My pay changes each week" sub="No fixed amount — you'll be prompted to enter the actual pay" checked={payVaries} onChange={setPayVaries} />
+            {!payVaries && (
+              <Field label="Take-home pay">
+                <MoneyInput value={payAmt} onInput={setPayAmt} />
+              </Field>
+            )}
             <Field label="Paid every">
               <Seg
                 value={payFreq}
@@ -239,6 +276,82 @@ export function Onboarding() {
       )}
 
       {step === 4 && (
+        <div class="fade-in">
+          <h1>Money you're repaying</h1>
+          <p class="lead">A set amount you've agreed to pay back — e.g. a loan from family. The app records each repayment, shows your progress and stops when it's repaid.</p>
+          <div class="fields">
+            <Field label="Name">
+              <input class="input" value={loanName} placeholder="e.g. Loan from family" onInput={(e) => setLoanName(e.currentTarget.value)} />
+            </Field>
+            <Field label="Total to repay">
+              <MoneyInput value={loanTotal} onInput={setLoanTotal} />
+            </Field>
+            <div class="fields-2">
+              <Field label="Already repaid">
+                <MoneyInput value={loanPrior} onInput={setLoanPrior} placeholder="0.00" />
+              </Field>
+              <Field label="Last paid on">
+                <input class="input" type="date" value={loanPriorDate} onInput={(e) => setLoanPriorDate(e.currentTarget.value)} />
+              </Field>
+            </div>
+            <div class="fields-2">
+              <Field label="Monthly repayment">
+                <MoneyInput value={loanReg} onInput={setLoanReg} />
+              </Field>
+              <Field label="Next repayment">
+                <input class="input" type="date" value={loanNext} onInput={(e) => isValidISODate(e.currentTarget.value) && setLoanNext(e.currentTarget.value)} />
+              </Field>
+            </div>
+            <div class="hint">Repayments already made count towards your progress but aren't taken from today's balance. You can switch to weekly or fortnightly later.</div>
+            <button class="btn primary block" onClick={() => saveLoan()}>
+              Continue
+            </button>
+            <button class="btn soft block" onClick={() => saveLoan(true)}>
+              No loan / skip
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === 5 && (
+        <div class="fade-in">
+          <h1>Joint savings</h1>
+          <p class="lead">Saving with a partner? Your regular contribution is recorded automatically as savings — kept apart from your spending and your personal savings.</p>
+          <div class="fields">
+            <Field label="Your weekly contribution">
+              <MoneyInput value={jointAmt} onInput={setJointAmt} />
+            </Field>
+            <div class="field">
+              <label>Every</label>
+              <div class="weekday-pick">
+                {WEEKDAYS_SHORT.map((w, i) => (
+                  <button
+                    key={w}
+                    class={jointDay === i ? 'on' : ''}
+                    onClick={() => {
+                      setJointDay(i);
+                      setJointNext(nextWeekday(t, i));
+                    }}
+                  >
+                    {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Field label="Next contribution">
+              <input class="input" type="date" value={jointNext} onInput={(e) => isValidISODate(e.currentTarget.value) && (setJointNext(e.currentTarget.value), setJointDay(weekday(e.currentTarget.value)))} />
+            </Field>
+            <button class="btn primary block" onClick={() => saveJoint()}>
+              Continue
+            </button>
+            <button class="btn soft block" onClick={() => saveJoint(true)}>
+              Skip
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === 6 && (
         <div class="fade-in" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <h1>You're set 🎉</h1>
           {(() => {

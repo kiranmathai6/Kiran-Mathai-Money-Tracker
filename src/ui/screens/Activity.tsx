@@ -15,8 +15,9 @@ export function TxnRow({ t, showDate }: { t: Txn; showDate?: boolean }) {
   const v = txnVisual(t);
   const acc = accMap.value.get(t.account_id);
   const sign = t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : '';
+  const needsAmount = t.status === 'pending' && t.kind === 'income' && t.amount_cents === 0;
   return (
-    <button class="lrow" onClick={() => openSheet({ type: 'txn', txn: t })} style={{ opacity: t.status === 'skipped' ? 0.5 : 1 }}>
+    <button class="lrow" onClick={() => openSheet(needsAmount ? { type: 'pay', entry: t } : { type: 'txn', txn: t })} style={{ opacity: t.status === 'skipped' ? 0.5 : 1 }}>
       <Avatar icon={v.icon} color={v.color} />
       <div class="grow">
         <div class="t1">{t.payee || v.name}</div>
@@ -27,11 +28,15 @@ export function TxnRow({ t, showDate }: { t: Txn; showDate?: boolean }) {
         </div>
       </div>
       <div style={{ textAlign: 'right' }}>
-        <div class="amt" style={{ color: t.kind === 'income' ? 'var(--in)' : undefined, textDecoration: t.status === 'skipped' ? 'line-through' : undefined }}>
-          {sign}
-          {money(t.amount_cents)}
-        </div>
-        {t.status === 'pending' && <span class="badge pending">To confirm</span>}
+        {needsAmount ? (
+          <span class="badge pending">Enter amount</span>
+        ) : (
+          <div class="amt" style={{ color: t.kind === 'income' ? 'var(--in)' : undefined, textDecoration: t.status === 'skipped' ? 'line-through' : undefined }}>
+            {sign}
+            {money(t.amount_cents)}
+          </div>
+        )}
+        {t.status === 'pending' && !needsAmount && <span class="badge pending">To confirm</span>}
         {t.status === 'skipped' && <span class="badge paused">Skipped</span>}
         {t.status === 'confirmed' && t.source === 'schedule' && (
           <span class="muted" style={{ fontSize: 11, fontWeight: 650 }}>

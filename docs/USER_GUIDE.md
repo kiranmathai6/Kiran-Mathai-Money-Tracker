@@ -12,6 +12,38 @@ It then opens full-screen like a normal app and works without signal.
 - **To confirm** — things the app added automatically that need a quick look (e.g. pay that varies).
 - **Coming up** — the next 10 days of pay and bills. Tap one to mark it paid early, change it, or skip it.
 
+## Payday
+Every payday the Home screen asks **"It's payday! How much landed in your account?"** — type the amount, tap Save.
+That one entry updates your balance, this week's plan, safe-to-spend and forecasts. With reminders on, your phone
+nudges you too. Other income: **+ Other income** on the same card, or the + button.
+
+## This week's plan (how your money is split)
+Your pay is split in order: **1.** this week's share of rent, loan repayments, bills and joint savings, **2.** your
+personal savings, **3.** what's left is your spending money. If pay is lower than usual, savings shrink first; if it
+doesn't cover your commitments you'll see exactly how short you are. Details: **Plan → Money plan**.
+
+## Safe to spend: today, week, fortnight, month
+Tap the tabs on the dark card. It only uses money you actually have, keeps every payment due in that time, a fair share
+of bigger bills coming later, and your buffer. Tap **How?** for the breakdown. Money moved to savings is shown as a
+savings transfer, never as spending.
+
+## Loan tracker
+**Plan → Loans**: how much you've repaid, what's left, payments to go, when you'll finish and the size of the last
+payment. Monthly repayments are recorded automatically and stop by themselves when it's repaid. Paid extra? Tap
+**Extra repayment** and watch the finish date move closer.
+
+## Joint savings
+**Plan → Savings**: your weekly contribution is recorded automatically. See the total, what you've added, this month,
+and history. If your partner adds money and you want it counted, tap **Partner added money** (never assumed).
+
+## Smart budgets & savings advice
+After about 3 weeks of recording everyday spending (or importing a statement), **Plan → Money plan** suggests weekly
+budgets from your own habits, a realistic weekly savings amount and an emergency-fund target. Tap **Use** to accept.
+
+## Phone reminders
+Install the app to your Home Screen, then **More → Preferences → Turn on reminders on this phone**. You'll get a payday
+nudge and a heads-up the day before a payment. The app icon shows a number when something is waiting for you.
+
 ## Adding things
 Tap the **+** button. Type the amount, where you spent it, and pick a category (the app suggests one and learns from your choices).
 

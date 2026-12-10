@@ -13,11 +13,14 @@ async function onboard(page: Page) {
   await page.getByRole('button', { name: 'Get started' }).click();
   await page.locator('input.input.num').fill('2000');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.locator('input.input.num').fill('1500');
+  // pay varies (default): no amount asked
+  await expect(page.locator('input.input.num')).toHaveCount(0);
   await page.getByRole('button', { name: 'Tue', exact: true }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.locator('input.input.num').fill('900');
   await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'No loan / skip' }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.getByText("You're set")).toBeVisible();
   await page.getByRole('button', { name: 'Open my dashboard' }).click();
 }
@@ -71,6 +74,8 @@ test('previous-version records are brought across without loss', async ({ page }
   await page.getByRole('button', { name: /Bring them across/ }).click();
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('button', { name: /don't pay rent/ }).click();
+  await page.getByRole('button', { name: 'No loan / skip' }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await page.getByRole('button', { name: 'Open my dashboard' }).click();
   // 1000 + 500 - 100.10
   await expect(page.locator('.hero-pill').first()).toContainText('$1,399.90');
@@ -80,7 +85,7 @@ test('previous-version records are brought across without loss', async ({ page }
 });
 
 test('every screen renders with sample data', async ({ page }) => {
-  for (const hash of ['#/home', '#/activity', '#/plan?tab=calendar', '#/plan?tab=schedules', '#/plan?tab=budgets', '#/plan?tab=goals', '#/plan?tab=loans', '#/insights', '#/insights?tab=forecast', '#/more']) {
+  for (const hash of ['#/home', '#/activity', '#/plan?tab=calendar', '#/plan?tab=money', '#/plan?tab=schedules', '#/plan?tab=budgets', '#/plan?tab=goals', '#/plan?tab=loans', '#/insights', '#/insights?tab=forecast', '#/more']) {
     await page.goto('./?demo' + hash);
     await expect(page.locator('h1')).toBeVisible();
   }
@@ -104,4 +109,73 @@ test('skipping and confirming scheduled payments', async ({ page }) => {
   await page.locator('.card', { hasText: 'Coming up' }).locator('.lrow').first().click();
   await page.getByRole('button', { name: 'Skip this one' }).click();
   await expect(page.locator('.toast')).toContainText('Skipped');
+});
+
+// The owner's real routine, with made-up amounts: variable weekly pay entered on payday,
+// fortnightly rent, a fixed-total loan with a repayment already made, weekly joint savings.
+test('payday prompt, fixed loan tracker and joint savings', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-10T10:00:00+10:30')); // Thursday
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await page.locator('input.input.num').fill('2000');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Tue', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // rent: fortnightly from next Thursday
+  await page.locator('input.input.num').fill('300');
+  await page.locator('input[type=date]').fill('2026-12-17');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // loan: 5,000 total, 500 already repaid (not taken from the balance), 600 a month from the 20th
+  await page.getByPlaceholder('e.g. Loan from family').fill('Family loan');
+  const money = page.locator('input.input.num');
+  await money.nth(0).fill('5000');
+  await money.nth(1).fill('500');
+  await money.nth(2).fill('600');
+  await page.locator('input[type=date]').nth(1).fill('2026-12-20');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // joint savings: 40 every Thursday, starting today
+  await page.locator('input.input.num').fill('40');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Open my dashboard' }).click();
+
+  // today's joint contribution is a savings transfer: balance 2000 − 40, not an expense
+  await expect(page.locator('.hero-pill').first()).toContainText('$1,960.00');
+  await expect(page.locator('.card', { hasText: "This week's plan" })).toContainText('Waiting for pay');
+
+  // safe-to-spend horizons exist
+  for (const h of ['Today', 'Fortnight', 'Month', 'Week']) await page.locator('.hero-tabs').getByRole('tab', { name: h }).click();
+
+  // Tuesday: the app asks for the pay
+  await page.clock.setFixedTime(new Date('2026-12-15T09:00:00+10:30'));
+  await page.reload();
+  await expect(page.getByText('It’s payday!')).toBeVisible();
+  await page.getByLabel('Pay amount').fill('1000');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('It’s payday!')).toHaveCount(0);
+  await expect(page.locator('.hero-pill').first()).toContainText('$2,960.00');
+  await expect(page.locator('.card', { hasText: "This week's plan" })).toContainText('$1,000.00');
+
+  // loan tracker: 10% repaid, 4,500 left, 8 repayments (7 × 600 + 300)
+  await page.goto('./#/plan?tab=loans');
+  const loan = page.locator('.loan-card');
+  await expect(loan).toContainText('10%');
+  await expect(loan).toContainText('$4,500.00');
+  await expect(loan.locator('.loan-tiles')).toContainText('8');
+  await expect(loan).toContainText('last $300.00');
+  // an extra repayment shortens it
+  await page.getByRole('button', { name: 'Extra repayment' }).click();
+  await page.getByRole('textbox', { name: 'Amount' }).fill('600');
+  await expect(page.getByText('1 repayment sooner')).toBeVisible();
+  await page.getByRole('button', { name: 'Record repayment' }).click();
+  await expect(loan).toContainText('$3,900.00');
+  await expect(loan.locator('.loan-tiles')).toContainText('7');
+
+  // joint savings: my contribution tracked separately
+  await page.goto('./#/plan?tab=goals');
+  await expect(page.locator('.joint-card')).toContainText("You've added");
+  await expect(page.locator('.joint-card')).toContainText('$40.00');
+
+  // money plan renders the weekly split
+  await page.goto('./#/plan?tab=money');
+  await expect(page.getByText('How your plan works.')).toBeVisible();
 });

@@ -109,6 +109,7 @@ export function makeOccurrenceTxn(s: Schedule, date: ISODate, nowIso: string): T
     source: 'schedule',
     schedule_id: s.id,
     import_ref: null,
+    loan_id: null,
     updated_at: nowIso,
     deleted: false,
   };
@@ -119,18 +120,36 @@ export function makeOccurrenceTxn(s: Schedule, date: ISODate, nowIso: string): T
  * Catches up automatically after missed days. Never duplicates (deterministic ids,
  * and skipped / deleted occurrences are kept as rows so they are not re-created).
  */
-export function generateDue(schedules: Schedule[], existingIds: Set<string>, today: ISODate, nowIso: string): Txn[] {
+export function generateDue(schedules: Schedule[], existingIds: Set<string>, today: ISODate, nowIso: string, caps?: Map<string, number>): Txn[] {
   const out: Txn[] = [];
+  const left = new Map(caps ?? []);
   for (const s of schedules) {
     if (s.deleted) continue;
     const from = maxDate(s.generate_from, s.anchor_date);
     if (from > today) continue;
     for (const d of occurrences(s, from, today)) {
       const id = occurrenceId(s.id, d);
-      if (!existingIds.has(id)) out.push(makeOccurrenceTxn(s, d, nowIso));
+      if (existingIds.has(id)) continue;
+      const amount = cappedAmount(s, left);
+      if (amount === null) continue;
+      out.push({ ...makeOccurrenceTxn(s, d, nowIso), amount_cents: amount });
     }
   }
   return out;
+}
+
+/**
+ * Repayments linked to a fixed-total loan never pay more than is still owed:
+ * `left` maps schedule id → cents still owed and is reduced as occurrences are planned.
+ * Returns null when nothing is owed any more (the schedule stops by itself).
+ */
+function cappedAmount(s: Schedule, left: Map<string, number>): number | null {
+  if (!left.has(s.id)) return s.amount_cents;
+  const l = left.get(s.id)!;
+  if (l <= 0) return null;
+  const a = Math.min(s.amount_cents, l);
+  left.set(s.id, l - a);
+  return a;
 }
 
 export interface Projected {
@@ -141,9 +160,10 @@ export interface Projected {
   kind: Txn['kind'];
 }
 
-/** Expected (future, not-yet-created) occurrences in (today, to]. */
-export function projectSchedules(schedules: Schedule[], existingIds: Set<string>, today: ISODate, to: ISODate): Projected[] {
+/** Expected (future, not-yet-created) occurrences in (today, to]. `caps`: see generateDue. */
+export function projectSchedules(schedules: Schedule[], existingIds: Set<string>, today: ISODate, to: ISODate, caps?: Map<string, number>): Projected[] {
   const out: Projected[] = [];
+  const left = new Map(caps ?? []);
   for (const s of schedules) {
     if (s.deleted) continue;
     const from = maxDate(addDays(today, 1), maxDate(s.generate_from, s.anchor_date));
@@ -151,7 +171,9 @@ export function projectSchedules(schedules: Schedule[], existingIds: Set<string>
     for (const d of occurrences(s, from, to)) {
       const id = occurrenceId(s.id, d);
       if (existingIds.has(id)) continue;
-      out.push({ id, schedule: s, date: d, amount_cents: s.amount_cents, kind: s.kind });
+      const amount = cappedAmount(s, left);
+      if (amount === null) break;
+      out.push({ id, schedule: s, date: d, amount_cents: amount, kind: s.kind });
     }
   }
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

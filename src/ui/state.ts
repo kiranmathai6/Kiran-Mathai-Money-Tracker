@@ -31,7 +31,11 @@ export type SheetState =
   | { type: 'cloud' }
   | { type: 'settings' }
   | { type: 'day'; date: string }
-  | { type: 'help' };
+  | { type: 'help' }
+  | { type: 'pay'; entry?: Txn | null }
+  | { type: 'loan-fixed'; loan?: Loan }
+  | { type: 'loan-extra'; loan: Loan }
+  | { type: 'joint-setup' };
 
 export const sheet = signal<SheetState | null>(null);
 export const openSheet = (s: SheetState) => (sheet.value = s);

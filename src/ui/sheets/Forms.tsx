@@ -1,5 +1,6 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { db, today, uid, nowIso, upsert, settings, updateSettings } from '../../store/store';
+import { disablePush, enablePush, pushState, refreshPushState } from '../../store/push';
 import { accountBalance } from '../../lib/ledger';
 import { centsToInput, money, toCents } from '../../lib/money';
 import { addDays, isValidISODate, displayDate, displayMonth, WEEKDAYS } from '../../lib/dates';
@@ -16,7 +17,7 @@ import type { Account, Budget, Category, Goal, Loan } from '../../lib/types';
 export function AccountSheet({ account }: { account?: Account }) {
   const isNew = !account;
   const [a, setA] = useState<Account>(
-    account ?? { id: uid(), name: '', type: 'everyday', opening_cents: 0, include_in_spendable: true, archived: false, sort: db.value.accounts.length, color: PALETTE[db.value.accounts.length % PALETTE.length], updated_at: nowIso(), deleted: false },
+    account ?? { id: uid(), name: '', type: 'everyday', opening_cents: 0, include_in_spendable: true, archived: false, sort: db.value.accounts.length, color: PALETTE[db.value.accounts.length % PALETTE.length], joint: false, updated_at: nowIso(), deleted: false },
   );
   const current = isNew ? 0 : accountBalance(db.value, a, today.value);
   const [bal, setBal] = useState(isNew ? '' : centsToInput(current));
@@ -271,7 +272,7 @@ export function BudgetSheet({ budget }: { budget?: Budget }) {
 
 /* ---------------- goals ---------------- */
 export function GoalSheet({ goal }: { goal?: Goal }) {
-  const [g, setG] = useState<Goal>(goal ?? { id: uid(), name: '', target_cents: 0, saved_cents: 0, target_date: null, account_id: null, color: '#10B981', icon: 'piggy', archived: false, updated_at: nowIso(), deleted: false });
+  const [g, setG] = useState<Goal>(goal ?? { id: uid(), kind: 'personal', name: '', target_cents: 0, saved_cents: 0, target_date: null, account_id: null, color: '#10B981', icon: 'piggy', archived: false, updated_at: nowIso(), deleted: false });
   const [target, setTarget] = useState(g.target_cents ? centsToInput(g.target_cents) : '');
   const [saved, setSaved] = useState(g.saved_cents ? centsToInput(g.saved_cents) : '');
   const preview = goalPlan(db.value, { ...g, target_cents: toCents(target) || 0, saved_cents: toCents(saved) || 0 }, today.value);
@@ -416,7 +417,7 @@ export function GoalAddSheet({ goal }: { goal: Goal }) {
 
 /* ---------------- loans ---------------- */
 export function LoanSheet({ loan }: { loan?: Loan }) {
-  const [l, setL] = useState<Loan>(loan ?? { id: uid(), name: '', balance_cents: 0, balance_date: today.value, annual_rate: 0, repayment_cents: 0, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: nowIso(), deleted: false });
+  const [l, setL] = useState<Loan>(loan ?? { id: uid(), name: '', mode: 'interest', total_cents: 0, prior_paid_cents: 0, prior_paid_date: null, balance_cents: 0, balance_date: today.value, annual_rate: 0, repayment_cents: 0, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: nowIso(), deleted: false });
   const [bal, setBal] = useState(l.balance_cents ? centsToInput(l.balance_cents) : '');
   const [rep, setRep] = useState(l.repayment_cents ? centsToInput(l.repayment_cents) : '');
   const [rate, setRate] = useState(l.annual_rate ? String(l.annual_rate) : '');
@@ -563,6 +564,7 @@ export function SettingsSheet() {
       }
     >
       <div class="fields">
+        <Reminders />
         <Field label="Safety buffer" hint="Always kept aside — safe to spend never counts it.">
           <MoneyInput value={buffer} onInput={setBuffer} />
         </Field>
@@ -632,3 +634,52 @@ export function HelpSheet() {
 }
 
 export { catOf };
+
+function Reminders() {
+  const s = settings.value;
+  const st = pushState.value;
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void refreshPushState();
+  }, []);
+  return (
+    <div class="card" style={{ background: 'var(--surface-2)' }}>
+      <div class="row" style={{ gap: 10, marginBottom: 6 }}>
+        <Icon name="bell" size={18} />
+        <b class="grow">Phone reminders</b>
+        {st === 'on' && <span class="badge in">On for this phone</span>}
+      </div>
+      <div class="muted" style={{ fontSize: 13, fontWeight: 550, marginBottom: 8 }}>
+        {st === 'needs-install'
+          ? 'On iPhone, first add the app to your Home Screen (Share → Add to Home Screen), open it from there, then turn reminders on.'
+          : st === 'unsupported'
+            ? 'This browser can’t show reminders. Try the installed app on your phone.'
+            : st === 'blocked'
+              ? 'Notifications are blocked for this app — allow them in your phone’s settings.'
+              : 'A nudge on payday to enter your pay, and a heads-up the day before a payment.'}
+      </div>
+      <ToggleRow title="Payday: enter my pay" checked={s.remind_pay} onChange={(v) => updateSettings({ remind_pay: v })} />
+      <ToggleRow title="Payments due tomorrow" checked={s.remind_bills} onChange={(v) => updateSettings({ remind_bills: v })} />
+      {(st === 'off' || st === 'on') && (
+        <button
+          class={'btn ' + (st === 'on' ? 'soft' : 'primary')}
+          style={{ marginTop: 8 }}
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            if (st === 'on') {
+              await disablePush();
+              toast('Reminders off for this phone');
+            } else {
+              const msg = await enablePush();
+              toast(msg || 'Reminders on 🔔');
+            }
+            setBusy(false);
+          }}
+        >
+          {st === 'on' ? 'Turn off on this phone' : 'Turn on reminders on this phone'}
+        </button>
+      )}
+    </div>
+  );
+}

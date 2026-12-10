@@ -2,8 +2,9 @@ import { useState } from 'preact/hooks';
 import { db, today } from '../../store/store';
 import { addDays, addMonths, displayDate, displayMonth, endOfMonth, relativeDay, startOfMonth, startOfWeek, WEEKDAYS_SHORT } from '../../lib/dates';
 import { money, moneyCompact } from '../../lib/money';
-import { describeFrequency, nextOccurrence, perYear, projectSchedules } from '../../lib/schedule';
-import { budgetStatuses, goalPlan, projectLoan, settingsOf } from '../../lib/planner';
+import { describeFrequency, nextOccurrence, perYear } from '../../lib/schedule';
+import { budgetStatuses, goalPlan, project, projectLoan, settingsOf } from '../../lib/planner';
+import { JointCards, LoanTracker, MoneyPlan } from './Money';
 import { live } from '../../lib/ledger';
 import { Icon } from '../icons';
 import { Avatar, Bar, Empty, Ring, Seg } from '../components';
@@ -13,7 +14,7 @@ import { TxnRow } from './Activity';
 import { projectedToTxn } from '../actions';
 import type { Schedule } from '../../lib/types';
 
-type PlanTab = 'calendar' | 'schedules' | 'budgets' | 'goals' | 'loans';
+type PlanTab = 'calendar' | 'schedules' | 'money' | 'budgets' | 'goals' | 'loans';
 
 export const SCHEDULE_PRESETS: { label: string; icon: string; preset: Partial<Schedule> }[] = [
   { label: 'Salary / pay', icon: 'briefcase', preset: { tag: 'salary', kind: 'income', name: 'Salary', freq: 'weekly', amount_varies: true, auto_confirm: false, is_payday: true } },
@@ -35,8 +36,7 @@ function Calendar() {
   const gridStart = startOfWeek(month, ws);
   const monthEnd = endOfMonth(month);
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i)).filter((x, i) => i < 35 || x <= addDays(startOfWeek(monthEnd, ws), 6));
-  const ids = new Set(d.transactions.map((x) => x.id));
-  const proj = projectSchedules(d.schedules, ids, t, cells[cells.length - 1]);
+  const proj = project(d, t, cells[cells.length - 1]);
   const tx = live(d.transactions).filter((x) => x.date >= cells[0] && x.date <= cells[cells.length - 1]);
   const info = (day: string) => {
     const a = tx.filter((x) => x.date === day);
@@ -108,20 +108,24 @@ function Calendar() {
         </div>
         {!selTx.length && !selProj.length && <div class="empty" style={{ padding: '10px 18px 18px' }}>Nothing on this day.</div>}
         {selProj.map((p) => {
-          const v = txnVisual({ kind: p.kind, category_id: p.schedule.category_id });
+          const v = p.kind === 'transfer' ? { icon: 'piggy', color: '#EC4899' } : txnVisual({ kind: p.kind, category_id: p.schedule.category_id });
           return (
-            <button class="lrow" key={p.id} onClick={() => openSheet({ type: 'txn', txn: projectedToTxn(p) })}>
+            <button class="lrow" key={p.id} onClick={() => (p.schedule.is_payday && p.schedule.amount_varies ? openSheet({ type: 'pay', entry: projectedToTxn(p, 'pending') }) : openSheet({ type: 'txn', txn: projectedToTxn(p) }))}>
               <Avatar icon={v.icon} color={v.color} />
               <div class="grow">
                 <div class="t1">{p.schedule.name}</div>
                 <div class="t2">{describeFrequency(p.schedule)}</div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div class="amt" style={{ color: p.kind === 'income' ? 'var(--in)' : undefined }}>
-                  {p.kind === 'income' ? '+' : '−'}
-                  {money(p.amount_cents)}
-                </div>
-                <span class="badge expected">Expected</span>
+                {p.schedule.amount_varies && !p.amount_cents ? (
+                  <div class="muted" style={{ fontSize: 13, fontWeight: 700 }}>Enter on the day</div>
+                ) : (
+                  <div class="amt" style={{ color: p.kind === 'income' ? 'var(--in)' : undefined }}>
+                    {p.kind === 'income' ? '+' : '−'}
+                    {money(p.amount_cents)}
+                  </div>
+                )}
+                <span class="badge expected">{p.kind === 'transfer' ? 'Savings' : 'Expected'}</span>
               </div>
             </button>
           );
@@ -153,10 +157,9 @@ export function ScheduleRow({ s }: { s: Schedule }) {
       </div>
       <div style={{ textAlign: 'right' }}>
         <div class="amt" style={{ color: s.kind === 'income' ? 'var(--in)' : undefined }}>
-          {s.amount_varies && '~'}
-          {money(s.amount_cents)}
+          {s.amount_varies && !s.amount_cents ? 'Varies' : (s.amount_varies ? '~' : '') + money(s.amount_cents)}
         </div>
-        {s.paused ? <span class="badge paused">Paused</span> : s.amount_varies ? <span class="badge pending">Varies</span> : s.auto_confirm ? <span class="muted" style={{ fontSize: 11, fontWeight: 650 }}>auto</span> : <span class="muted" style={{ fontSize: 11, fontWeight: 650 }}>confirm</span>}
+        {s.paused ? <span class="badge paused">Paused</span> : s.amount_varies ? <span class="badge pending">You enter it</span> : s.auto_confirm ? <span class="muted" style={{ fontSize: 11, fontWeight: 650 }}>auto</span> : <span class="muted" style={{ fontSize: 11, fontWeight: 650 }}>confirm</span>}
       </div>
     </button>
   );
@@ -296,28 +299,38 @@ function Budgets() {
 
 function Goals() {
   const d = db.value;
-  const goals = d.goals.filter((g) => !g.deleted && !g.archived);
+  const t = today.value;
+  const goals = d.goals.filter((g) => !g.deleted && !g.archived && g.kind !== 'joint');
   return (
     <div class="stack">
+      <div class="section-title" style={{ margin: '0 4px' }}>
+        Joint savings
+      </div>
+      <JointCards />
+      <div class="section-title" style={{ margin: '6px 4px 0' }}>
+        Personal savings
+      </div>
       <section class="card flush">
         <div class="card-h">
-          <h2>Savings goals</h2>
+          <h2>Your goals</h2>
           <button class="link" onClick={() => openSheet({ type: 'goal' })}>
             + New
           </button>
         </div>
-        {!goals.length && <Empty icon="piggy" text="Saving for something? Add a goal and a date — the app works out how much to put aside each payday." />}
+        {!goals.length && <Empty icon="piggy" text="Saving for something? Add a goal and a date — the app works out how much to put aside each payday. Start with an emergency fund (see Money plan)." />}
         {goals.map((g) => {
-          const p = goalPlan(d, g, today.value);
+          const p = goalPlan(d, g, t);
           return (
             <button class="lrow" key={g.id} onClick={() => openSheet({ type: 'goal', goal: g })}>
               <Ring pct={p.pct} size={52} stroke={6} color={g.color} track="var(--surface-3)">
                 <span style={{ fontSize: 11.5, fontWeight: 800 }}>{Math.round(p.pct)}%</span>
               </Ring>
               <div class="grow">
-                <div class="t1">{g.name}</div>
+                <div class="t1">
+                  {g.name} {g.kind === 'emergency' && <span class="badge in">Emergency</span>}
+                </div>
                 <div class="t2">
-                  {p.done ? 'Reached — well done!' : p.perPay ? `${money(p.perPay)} per payday to reach it by ${displayDate(g.target_date!, today.value, false)}` : `${money(p.remaining)} to go`}
+                  {p.done ? 'Reached — well done!' : p.perPay ? `${money(p.perPay)} per payday to reach it by ${displayDate(g.target_date!, t, false)}` : `${money(p.remaining)} to go`}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
@@ -336,35 +349,48 @@ function Goals() {
 
 function Loans() {
   const d = db.value;
-  const loans = d.loans.filter((l) => !l.deleted && !l.archived);
+  const fixed = d.loans.filter((l) => !l.deleted && !l.archived && l.mode === 'fixed');
+  const loans = d.loans.filter((l) => !l.deleted && !l.archived && l.mode !== 'fixed');
   return (
-    <section class="card flush">
-      <div class="card-h">
-        <h2>Loans & debts</h2>
-        <button class="link" onClick={() => openSheet({ type: 'loan' })}>
-          + New
+    <div class="stack">
+      {fixed.map((l) => (
+        <LoanTracker loan={l} key={l.id} />
+      ))}
+      {(loans.length > 0 || !fixed.length) && (
+        <section class="card flush">
+          <div class="card-h">
+            <h2>{fixed.length ? 'Other loans' : 'Loans & debts'}</h2>
+          </div>
+          {!loans.length && <Empty icon="bank" text="Track money you owe: a set amount to repay (like a loan from family), or a loan with interest (car, personal, credit card)." />}
+          {loans.map((l) => {
+            const p = projectLoan(l, today.value);
+            return (
+              <button class="lrow" key={l.id} onClick={() => openSheet({ type: 'loan', loan: l })}>
+                <Avatar icon="bank" color="#8B5CF6" />
+                <div class="grow">
+                  <div class="t1">{l.name}</div>
+                  <div class="t2">{p.neverPaysOff ? 'Repayments don’t cover the interest' : p.payoffDate ? `Paid off ${displayMonth(p.payoffDate)} · ${money(p.totalInterest)} interest to go` : 'Paid off'}</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div class="amt">{money(p.currentBalance)}</div>
+                  <div class="muted" style={{ fontSize: 12, fontWeight: 650 }}>
+                    {l.annual_rate}% p.a.
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </section>
+      )}
+      <div class="btn-row">
+        <button class="btn soft" onClick={() => openSheet({ type: 'loan-fixed' })}>
+          <Icon name="plus" size={16} /> Set amount to repay
+        </button>
+        <button class="btn soft" onClick={() => openSheet({ type: 'loan' })}>
+          <Icon name="plus" size={16} /> Loan with interest
         </button>
       </div>
-      {!loans.length && <Empty icon="bank" text="Track a car loan, personal loan or credit card: see the payoff date, the interest you'll pay, and what paying a bit extra saves." />}
-      {loans.map((l) => {
-        const p = projectLoan(l, today.value);
-        return (
-          <button class="lrow" key={l.id} onClick={() => openSheet({ type: 'loan', loan: l })}>
-            <Avatar icon="bank" color="#8B5CF6" />
-            <div class="grow">
-              <div class="t1">{l.name}</div>
-              <div class="t2">{p.neverPaysOff ? 'Repayments don’t cover the interest' : p.payoffDate ? `Paid off ${displayMonth(p.payoffDate)} · ${money(p.totalInterest)} interest to go` : 'Paid off'}</div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div class="amt">{money(p.currentBalance)}</div>
-              <div class="muted" style={{ fontSize: 12, fontWeight: 650 }}>
-                {l.annual_rate}% p.a.
-              </div>
-            </div>
-          </button>
-        );
-      })}
-    </section>
+    </div>
   );
 }
 
@@ -384,15 +410,17 @@ export function Plan() {
           onChange={set}
           options={[
             { value: 'calendar', label: 'Calendar' },
+            { value: 'money', label: 'Money plan' },
             { value: 'schedules', label: 'Recurring' },
             { value: 'budgets', label: 'Budgets' },
-            { value: 'goals', label: 'Goals' },
+            { value: 'goals', label: 'Savings' },
             { value: 'loans', label: 'Loans' },
           ]}
         />
       </div>
       {tab === 'calendar' && <Calendar />}
       {tab === 'schedules' && <Schedules />}
+      {tab === 'money' && <MoneyPlan />}
       {tab === 'budgets' && <Budgets />}
       {tab === 'goals' && <Goals />}
       {tab === 'loans' && <Loans />}

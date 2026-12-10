@@ -25,6 +25,7 @@ const INCOME: [string, string, string][] = [
   ['Interest', 'percent', '#14B8A6'],
   ['Refund', 'undo', '#0EA5E9'],
   ['Other Income', 'plus', '#84CC16'],
+  ['Partner Contribution', 'heart', '#EC4899'],
 ];
 
 /** Icon + colour for a category name (used when importing old categories). */
@@ -73,6 +74,10 @@ export function defaultSettings(now: string): Settings {
     low_balance_alert_cents: 20000,
     onboarded: false,
     hide_amounts: false,
+    savings_target_cents: 0,
+    emergency_months: 3,
+    remind_pay: true,
+    remind_bills: true,
     updated_at: now,
     deleted: false,
   };
@@ -88,6 +93,7 @@ export function newAccount(id: string, name: string, now: string, opening = 0, s
     archived: false,
     sort,
     color: PALETTE[sort % PALETTE.length],
+    joint: false,
     updated_at: now,
     deleted: false,
   };

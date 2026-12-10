@@ -1,6 +1,6 @@
 # Mathai Money Tracker — Transformation Plan
 
-Status: **approved 10 Dec 2026 — phases 1–6 built on branch `claude/serene-ride-v6fha2`, awaiting owner review before going live.**
+Status: **approved 10 Dec 2026 — phases 1–6 and 6b (owner's additional requirements) built on branch `claude/serene-ride-v6fha2`, awaiting owner review before going live.**
 Nothing in production has been changed.
 
 ### Progress
@@ -12,9 +12,30 @@ Nothing in production has been changed.
 | 4 Design & screens | ✅ Home (safe to spend, countdown, coming up), Activity, Plan (calendar, recurring, budgets, goals, loans), Insights, More, onboarding, dark mode, installable PWA |
 | 5 Intelligence | ✅ forecast, budgets, goals (per-payday + automate), loans (payoff, extra repayments), insights, unusual spending, automatic summaries, CSV import with matching, learned categories |
 | 6 Operations | ✅ CI, Pages deploy (main only), daily health check, weekly encrypted backup, CLAUDE.md + docs |
-| 7 Go live | ⏳ needs owner: Supabase setup (RUNBOOK §A) and approval (RUNBOOK §B) |
+| 6b Owner's requirements (10 Dec) | ✅ see below |
+| 7 Fresh start | ⏳ owner chose to delete old records with no backup: preview → owner's final confirmation → delete (RUNBOOK §G) |
+| 8 Go live | ⏳ needs owner: Supabase setup (RUNBOOK §A) and approval (RUNBOOK §B) |
 
-Deferred (need approval or a later phase): phone push notifications, email summaries (needs a mail provider), automatic bank feeds (paid services).
+Deferred (need approval or a later phase): email summaries (needs a mail provider), automatic bank feeds (paid services).
+
+### 6b — additional requirements (figures live only in the app/database, never here)
+- **Variable weekly pay**: no amount assumed; payday prompt on Home + phone reminder; one-tap entry updates
+  balance, weekly plan, safe-to-spend and forecast. Extra income any time.
+- **Rent**: fortnightly schedule, configurable start date/amount; counted in safe-to-spend and set aside between rent days.
+- **Fixed-total loan tracker**: total/already-repaid/outstanding/% /payments & months left/next date/completion/final
+  payment/history; progress ring, milestones and repayment dots; extra repayments shorten it; repayments generated
+  monthly and capped so the last one is the exact remainder; a repayment made before tracking counts as repaid
+  without touching today's balance.
+- **Joint savings**: joint account + weekly transfer (savings, not spending); own section with totals, history, this
+  month, joint goals, optional partner contributions (never assumed); excluded from personal income/spending.
+- **Budgeting method** ("commitments first, then savings, then spending", built for weekly variable pay): every
+  commitment turned into a weekly cost; each pay is split commitments → savings → spending money; low pay shrinks
+  savings first, then a shortfall warning; budgets *learned* from your own weeks (no fixed percentages); savings
+  suggestion = usual surplus minus room for a pricier week; emergency fund sized from your essential costs;
+  overspending/pace alerts, "easy win" trims, comparisons, forecasts.
+- **Safe to spend**: today / week / fortnight / month; breakdown separates balance, upcoming payments, savings
+  transfers, money reserved for later bills and buffer; future pay never counted (estimate shown separately).
+- **Phone reminders** (free): payday + payments due tomorrow, via a scheduled GitHub job and Web Push; app-icon badge.
 
 ---
 
@@ -154,9 +175,8 @@ All of this stays on free tiers. No paid services without your approval.
 
 ## 7. What is needed from the owner
 
-1. Approval of this plan.
-2. Supabase access (see chat instructions) so the database and nightly job can be set up.
-3. Where the app is currently hosted / the link you open.
-4. Whether the current records live in Supabase, only on your phone's browser, or both.
-5. Starting details (can also be entered later in the app): salary amount (fixed or varies) and account;
-   rent amount, next rent date and account; other regular bills you'd like pre-loaded.
+1. ~~Approval of this plan.~~ Approved 10 Dec 2026.
+2. Supabase access (a revocable access token via the secure form) so migrations, the fresh start and security checks can be done.
+3. Final confirmation of exactly which old records are deleted (after the preview).
+4. The date of the next rent payment (to align the fortnight).
+5. Approval to go live.

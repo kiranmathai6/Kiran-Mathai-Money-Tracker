@@ -1,11 +1,11 @@
 /** Personalised insights: comparisons, unusual spending, automatic summaries, subscriptions. */
 import { addDays, diffDays, type ISODate } from './dates';
-import { byCategory, live, totalsBetween } from './ledger';
+import { byCategory, live, personalTxns, totalsBetween } from './ledger';
 import { money } from './money';
 import { shiftPeriod, type Period, type PeriodPrefs } from './periods';
 import { perYear } from './schedule';
 import type { DB, Txn } from './types';
-import { budgetStatuses, forecast, periodPrefs, settingsOf } from './planner';
+import { budgetStatuses, forecast, paydaySchedule, payHistory, periodPrefs, safeToSpend, settingsOf } from './planner';
 
 export interface CategoryRow {
   category_id: string;
@@ -67,7 +67,7 @@ function median(xs: number[]): number {
 
 /** A purchase far bigger than you usually spend in that category (needs some history). */
 export function unusualTransactions(db: DB, from: ISODate, to: ISODate): { txn: Txn; typical: number }[] {
-  const tx = live(db.transactions).filter((t) => t.kind === 'expense' && t.source !== 'schedule');
+  const tx = personalTxns(db).filter((t) => t.kind === 'expense' && t.source !== 'schedule' && !t.loan_id);
   const out: { txn: Txn; typical: number }[] = [];
   for (const t of tx) {
     if (t.date < from || t.date > to) continue;
@@ -99,10 +99,15 @@ export function generateInsights(db: DB, today: ISODate, per: Period): Insight[]
     out.push({ id: 'pending', tone: 'info', icon: 'check', title: `${pending.length} to confirm`, body: `Automatic entries waiting for a quick check — e.g. ${pending[0].payee}.`, link: '#/activity?filter=pending' });
   }
 
-  const fc = forecast(db, today, 45);
+  // pay that varies is only estimated once there is some history; without it, look no further than payday
+  const pay = paydaySchedule(db);
+  const typical = payHistory(db, today).typical;
+  const unknownPay = !!pay && pay.amount_varies && pay.amount_cents === 0 && !typical;
+  const horizon = unknownPay ? Math.max(1, safeToSpend(db, today).daysToPayday - 1) : 45;
+  const fc = forecast(db, today, horizon, true, typical);
   const alert = st?.low_balance_alert_cents ?? 0;
   if (fc.low.balance < alert && fc.low.date !== today) {
-    out.push({ id: 'low', tone: fc.low.balance < 0 ? 'bad' : 'warn', icon: 'alert', title: 'Low balance ahead', body: `Your spendable balance is forecast to dip to ${money(fc.low.balance)} around ${fc.low.date.slice(8)}/${fc.low.date.slice(5, 7)}.`, link: '#/insights?tab=forecast' });
+    out.push({ id: 'low', tone: fc.low.balance < 0 ? 'bad' : 'warn', icon: 'alert', title: fc.low.balance < 0 ? 'Shortfall ahead' : 'Low balance ahead', body: `Your spendable balance is forecast to dip to ${money(fc.low.balance)} around ${fc.low.date.slice(8)}/${fc.low.date.slice(5, 7)}${typical ? ' (if your pay is about usual)' : ''}.`, link: '#/insights?tab=forecast' });
   }
 
   for (const b of budgetStatuses(db, today)) {
@@ -117,7 +122,7 @@ export function generateInsights(db: DB, today: ISODate, per: Period): Insight[]
     });
   }
 
-  const rows = compareCategories(db.transactions, per, prefs, 4, today);
+  const rows = compareCategories(personalTxns(db), per, prefs, 4, today);
   for (const r of rows.slice(0, 6)) {
     if (r.average > 0 && r.change >= 40 && r.current - r.average >= 3000) {
       out.push({ id: 'spike-' + r.category_id, tone: 'warn', icon: 'trend-up', title: `${catName(r.category_id)} is up ${Math.round(r.change)}%`, body: `${money(r.current)} so far vs. your usual ${money(r.average)}.` });
@@ -130,7 +135,7 @@ export function generateInsights(db: DB, today: ISODate, per: Period): Insight[]
     out.push({ id: 'unusual-' + u.txn.id, tone: 'warn', icon: 'spark', title: 'Unusual purchase', body: `${u.txn.payee || catName(u.txn.category_id ?? '')}: ${money(u.txn.amount_cents)} — you usually spend about ${money(u.typical)} in ${catName(u.txn.category_id ?? '')}.` });
   }
 
-  const t = totalsBetween(db.transactions, per.start, per.end);
+  const t = totalsBetween(personalTxns(db), per.start, per.end);
   if (t.income > 0 && per.end < today) {
     out.push({ id: 'rate', tone: t.savingsRate >= 10 ? 'good' : t.savingsRate >= 0 ? 'info' : 'bad', icon: 'piggy', title: `Saved ${Math.round(t.savingsRate)}% of income`, body: `${money(t.income)} in, ${money(t.expenses)} out.` });
   }
@@ -158,10 +163,11 @@ export function automaticSummaries(db: DB, today: ISODate): Summary[] {
   const prefs = periodPrefs(db);
   const out: Summary[] = [];
   const mk = (title: string, per: Period): Summary => {
-    const t = totalsBetween(db.transactions, per.start, per.end);
+    const mine = personalTxns(db);
+    const t = totalsBetween(mine, per.start, per.end);
     const prev = shiftPeriod(per, -1, prefs);
-    const pt = totalsBetween(db.transactions, prev.start, prev.end);
-    const cats = [...byCategory(db.transactions, per.start, per.end).entries()].sort((a, b) => b[1] - a[1]);
+    const pt = totalsBetween(mine, prev.start, prev.end);
+    const cats = [...byCategory(mine, per.start, per.end).entries()].sort((a, b) => b[1] - a[1]);
     return { title, period: per, income: t.income, expenses: t.expenses, net: t.net, topCategory: cats[0] ? { id: cats[0][0], cents: cats[0][1] } : null, vsPrevious: pt.expenses ? ((t.expenses - pt.expenses) / pt.expenses) * 100 : 0 };
   };
   const wk = shiftPeriod({ type: 'week', ...weekOf(today, prefs.weekStart) }, -1, prefs);

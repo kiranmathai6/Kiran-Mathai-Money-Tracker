@@ -27,12 +27,21 @@ export function accountBalance(db: DB, acc: Account, asOf?: ISODate): number {
   return b;
 }
 
+/**
+ * Your own income and spending: leaves out money paid into or spent from a joint account
+ * (e.g. a partner's contributions), which has its own section. Transfers are never income/spending.
+ */
+export function personalTxns(db: DB): Txn[] {
+  const joint = new Set(db.accounts.filter((a) => a.joint).map((a) => a.id));
+  return live(db.transactions).filter((t) => t.kind === 'transfer' || !joint.has(t.account_id));
+}
+
 export function activeAccounts(db: DB): Account[] {
   return db.accounts.filter((a) => !a.deleted && !a.archived).sort((a, b) => a.sort - b.sort);
 }
 
 export function spendableAccounts(db: DB): Account[] {
-  return activeAccounts(db).filter((a) => a.include_in_spendable);
+  return activeAccounts(db).filter((a) => a.include_in_spendable && !a.joint);
 }
 
 export function totalBalance(db: DB, accounts: Account[], asOf?: ISODate): number {

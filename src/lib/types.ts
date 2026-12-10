@@ -21,6 +21,7 @@ export interface Account extends BaseRow {
   archived: boolean;
   sort: number;
   color: string;
+  joint: boolean; // shared with a partner (e.g. joint savings): balance shown separately, not "spendable"
 }
 
 export type CategoryKind = 'expense' | 'income';
@@ -56,6 +57,7 @@ export interface Txn extends BaseRow {
   source: TxnSource;
   schedule_id: string | null;
   import_ref: string | null; // fingerprint used to avoid importing a bank line twice
+  loan_id: string | null; // an extra (one-off) loan repayment
 }
 
 export type Freq = 'daily' | 'weekly' | 'monthly' | 'yearly';
@@ -94,8 +96,11 @@ export interface Budget extends BaseRow {
   amount_cents: Cents;
 }
 
+export type GoalKind = 'personal' | 'joint' | 'emergency';
+
 export interface Goal extends BaseRow {
   name: string;
+  kind: GoalKind;
   target_cents: Cents;
   saved_cents: Cents;
   target_date: ISODate | null;
@@ -105,8 +110,18 @@ export interface Goal extends BaseRow {
   archived: boolean;
 }
 
+/**
+ * interest – a normal loan: balance + rate, payoff projected with interest
+ * fixed    – a set total to repay (e.g. a family loan): no interest maths, just progress
+ */
+export type LoanMode = 'interest' | 'fixed';
+
 export interface Loan extends BaseRow {
   name: string;
+  mode: LoanMode;
+  total_cents: Cents; // fixed: the total to repay (editable)
+  prior_paid_cents: Cents; // fixed: repaid before you started tracking (not taken from any balance)
+  prior_paid_date: ISODate | null;
   balance_cents: Cents; // balance owing on balance_date
   balance_date: ISODate;
   annual_rate: number; // percent, e.g. 6.49
@@ -129,6 +144,10 @@ export interface Settings extends BaseRow {
   low_balance_alert_cents: Cents;
   onboarded: boolean;
   hide_amounts: boolean;
+  savings_target_cents: Cents; // personal savings to put aside each pay week (0 = let the app suggest)
+  emergency_months: number; // emergency fund size, in months of essential costs
+  remind_pay: boolean; // phone reminder on payday to enter the amount
+  remind_bills: boolean; // phone reminder the day before a payment
 }
 
 export interface DB {
@@ -148,4 +167,26 @@ export const TABLES: TableName[] = ['accounts', 'categories', 'schedules', 'tran
 
 export function emptyDB(): DB {
   return { accounts: [], categories: [], transactions: [], schedules: [], budgets: [], goals: [], loans: [], rules: [], settings: [] };
+}
+
+/** Values for columns added after v2.0, so older saved rows keep working. */
+export const COLUMN_DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
+  accounts: { joint: false },
+  transactions: { loan_id: null },
+  goals: { kind: 'personal' },
+  loans: { mode: 'interest', total_cents: 0, prior_paid_cents: 0, prior_paid_date: null },
+  settings: { savings_target_cents: 0, emergency_months: 3, remind_pay: true, remind_bills: true },
+};
+
+export function withDefaults<T extends BaseRow>(table: TableName, row: T): T {
+  const d = COLUMN_DEFAULTS[table];
+  if (!d) return row;
+  let out: T | null = null;
+  for (const k in d) {
+    if ((row as any)[k] === undefined) {
+      out ??= { ...row };
+      (out as any)[k] = d[k];
+    }
+  }
+  return out ?? row;
 }

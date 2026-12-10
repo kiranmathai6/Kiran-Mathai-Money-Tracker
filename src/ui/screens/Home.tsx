@@ -1,15 +1,15 @@
-import { useState } from 'preact/hooks';
 import { db, today, settings, updateSettings } from '../../store/store';
 import { syncState } from '../../store/sync';
-import { safeToSpend, budgetStatuses, paydaySchedule, periodPrefs } from '../../lib/planner';
+import { budgetStatuses, periodPrefs, project } from '../../lib/planner';
+import { coachInsights } from '../../lib/coach';
+import { PayPrompt, ProgressCard, SafeHero, WeekPlanCard } from './Money';
 import { generateInsights, automaticSummaries } from '../../lib/insights';
 import { activeAccounts, accountBalance, live } from '../../lib/ledger';
 import { periodContaining } from '../../lib/periods';
 import { addDays, diffDays, displayDate, relativeDay, todayAdelaide, WEEKDAYS_SHORT, weekday } from '../../lib/dates';
-import { money, moneyWhole } from '../../lib/money';
-import { projectSchedules } from '../../lib/schedule';
+import { money } from '../../lib/money';
 import { Icon } from '../icons';
-import { Amount, Avatar, Bar, Ring } from '../components';
+import { Amount, Avatar, Bar } from '../components';
 import { catOf, go, openSheet, txnVisual } from '../state';
 import { confirmAllPending, projectedToTxn } from '../actions';
 import type { Insight } from '../../lib/insights';
@@ -58,88 +58,10 @@ export function InsightCard({ i }: { i: Insight }) {
   );
 }
 
-function Hero() {
-  const [open, setOpen] = useState(false);
-  const d = db.value;
-  const t = today.value;
-  const s = safeToSpend(d, t);
-  const pay = paydaySchedule(d);
-  const cycleDays = s.nextPayday && s.lastPayday ? diffDays(s.nextPayday, s.lastPayday) : 7;
-  const elapsed = cycleDays - s.daysToPayday;
-  const [dollars, cents] = money(Math.abs(s.safe)).split('.');
-  const negative = s.safe < 0;
-  return (
-    <section class="hero" aria-label="Safe to spend">
-      <div class="hero-label">
-        <Icon name="wallet" size={15} /> Safe to spend{pay ? ' until payday' : ' this week'}
-      </div>
-      <div class="hero-amt" style={{ paddingRight: 92 }}>
-        {negative ? '−' : ''}
-        {dollars}
-        <span class="cents">.{cents}</span>
-      </div>
-      <div class="hero-sub">
-        {negative ? (
-          <>Your upcoming bills are more than your spendable balance.</>
-        ) : (
-          <>
-            About <b class="num">{moneyWhole(s.perDay)}</b> a day for {s.daysToPayday} day{s.daysToPayday === 1 ? '' : 's'}
-          </>
-        )}
-      </div>
-      {pay && s.nextPayday && (
-        <div class="hero-ring">
-          <Ring pct={(elapsed / cycleDays) * 100} color="#7CF5C8">
-            <div style={{ textAlign: 'center', lineHeight: 1.05 }}>
-              <b style={{ fontSize: 22, fontWeight: 800, display: 'block' }}>{s.daysToPayday}</b>
-              <span style={{ fontSize: 9.5, fontWeight: 750, opacity: 0.75, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.daysToPayday === 1 ? 'day to pay' : 'days to pay'}</span>
-            </div>
-          </Ring>
-        </div>
-      )}
-      <div class="hero-foot">
-        <span class="hero-pill">
-          <Icon name="bank" size={14} /> <span class="amt">{money(s.balance)}</span>
-        </span>
-        {pay && s.nextPayday ? (
-          <span class="hero-pill">
-            <Icon name="briefcase" size={14} /> Payday {relativeDay(s.nextPayday, t)}
-          </span>
-        ) : (
-          <button class="hero-pill" style={{ border: 0 }} onClick={() => openSheet({ type: 'schedule', preset: { tag: 'salary', kind: 'income', name: 'Salary', freq: 'weekly', is_payday: true, amount_varies: true, auto_confirm: false } })}>
-            <Icon name="plus" size={14} /> Set your payday
-          </button>
-        )}
-        <button class="hero-pill" style={{ border: 0, marginLeft: 'auto' }} onClick={() => setOpen(!open)} aria-expanded={open}>
-          How? <Icon name="chev-down" size={14} style={{ transform: open ? 'rotate(180deg)' : '' }} />
-        </button>
-      </div>
-      {open && (
-        <div class="breakdown fade-in">
-          {s.lines.map((l) => (
-            <div class="row between" key={l.label}>
-              <div>
-                <div style={{ fontWeight: 650 }}>{l.label}</div>
-                {l.detail && <div style={{ opacity: 0.6, fontSize: 12 }}>{l.detail}</div>}
-              </div>
-              <span class="amt">{l.cents < 0 ? '−' : ''}{money(Math.abs(l.cents))}</span>
-            </div>
-          ))}
-          <div class="row between total">
-            <span>Safe to spend</span>
-            <span class="amt">{money(s.safe)}</span>
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-
 function ComingUp() {
   const d = db.value;
   const t = today.value;
-  const ids = new Set(d.transactions.map((x) => x.id));
-  const proj = projectSchedules(d.schedules, ids, t, addDays(t, 10));
+  const proj = project(d, t, addDays(t, 10));
   const future = live(d.transactions).filter((x) => x.date > t && x.date <= addDays(t, 10));
   const items = [...proj.map((p) => ({ key: p.id, date: p.date, name: p.schedule.name, cents: p.amount_cents, kind: p.kind, varies: p.schedule.amount_varies, catId: p.schedule.category_id, p })), ...future.map((x) => ({ key: x.id, date: x.date, name: x.payee || txnVisual(x).name, cents: x.amount_cents, kind: x.kind, varies: false, catId: x.category_id, txn: x }))].sort((a, b) => (a.date < b.date ? -1 : 1));
   return (
@@ -152,7 +74,7 @@ function ComingUp() {
       </div>
       {!items.length && <div class="empty" style={{ padding: '14px 18px 18px' }}>Nothing scheduled in the next 10 days.</div>}
       {items.slice(0, 7).map((it) => {
-        const v = txnVisual({ kind: it.kind, category_id: it.catId });
+        const v = it.kind === 'transfer' ? { icon: 'piggy', color: '#EC4899' } : txnVisual({ kind: it.kind, category_id: it.catId });
         const days = diffDays(it.date, t);
         return (
           <button
@@ -167,13 +89,17 @@ function ComingUp() {
                 <span class={days <= 2 ? 'warn' : ''} style={{ fontWeight: days <= 2 ? 700 : 500 }}>
                   {relativeDay(it.date, t)}
                 </span>{' '}
-                · {it.varies ? 'estimate' : 'expected'}
+                · {it.kind === 'transfer' ? 'savings transfer' : it.varies && !it.cents ? 'enter amount on the day' : 'expected'}
               </div>
             </div>
-            <div class="amt" style={{ color: it.kind === 'income' ? 'var(--in)' : undefined }}>
-              {it.kind === 'income' ? '+' : it.kind === 'expense' ? '−' : ''}
-              {money(it.cents)}
-            </div>
+            {it.varies && !it.cents ? (
+              <span class="badge pending">Varies</span>
+            ) : (
+              <div class="amt" style={{ color: it.kind === 'income' ? 'var(--in)' : undefined }}>
+                {it.kind === 'income' ? '+' : it.kind === 'expense' ? '−' : ''}
+                {money(it.cents)}
+              </div>
+            )}
           </button>
         );
       })}
@@ -293,9 +219,10 @@ export function Home() {
   const t = today.value;
   const prefs = periodPrefs(d);
   const per = periodContaining('month', t, prefs);
-  const insights = generateInsights(d, t, per).filter((i) => i.id !== 'pending');
+  const coach = coachInsights(d, t);
+  const insights = [...coach, ...generateInsights(d, t, per).filter((i) => i.id !== 'pending' && !(i.id === 'low' && coach.some((c) => c.id === 'short')))];
   const summaries = automaticSummaries(d, t);
-  const pending = live(d.transactions).filter((x) => x.status === 'pending' && x.date <= t);
+  const pending = live(d.transactions).filter((x) => x.status === 'pending' && x.date <= t && !(x.kind === 'income' && x.amount_cents === 0));
   const st = settings.value;
   return (
     <div class="page wide">
@@ -311,7 +238,8 @@ export function Home() {
       </div>
       <div class="grid-2">
         <div class="stack">
-          <Hero />
+          <PayPrompt />
+          <SafeHero />
           {pending.length > 0 && (
             <div class="banner">
               <Icon name="check" size={18} class="pend" />
@@ -329,6 +257,7 @@ export function Home() {
               )}
             </div>
           )}
+          <WeekPlanCard />
           <ComingUp />
           {insights.length > 0 && (
             <div>
@@ -342,6 +271,7 @@ export function Home() {
           )}
         </div>
         <div class="stack">
+          <ProgressCard />
           <PayWeek />
           {summaries.map((s) => {
             const top = s.topCategory ? catOf(s.topCategory.id) : undefined;

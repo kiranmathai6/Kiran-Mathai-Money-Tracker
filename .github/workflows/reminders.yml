@@ -1,0 +1,31 @@
+# Phone reminders: payday ("enter your pay") and payments due tomorrow.
+# Runs every morning (~9am Adelaide in summer, ~8am in winter). Free.
+# Needs: repository SECRETS SUPABASE_DB_URL and VAPID_PRIVATE_KEY, repository VARIABLE VAPID_PUBLIC_KEY.
+# Skips quietly until they are set. Sends nothing that isn't due.
+name: Reminders
+on:
+  schedule:
+    - cron: '33 22 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Send reminders
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$VAPID_PRIVATE_KEY" ] || [ -z "$VAPID_PUBLIC_KEY" ]; then echo "::notice::Reminder settings not set — skipping."; exit 0; fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+          node scripts/send-reminders.mjs

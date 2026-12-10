@@ -99,15 +99,15 @@ describe('budgets, goals, loans', () => {
   });
   it('goal per payday', () => {
     const db = makeDB({ schedules: [pay] });
-    const g = goalPlan(db, { id: 'g', name: 'Trip', target_cents: 100000, saved_cents: 20000, target_date: '2027-01-12', account_id: null, color: '', icon: '', archived: false, updated_at: '', deleted: false }, '2026-12-10');
+    const g = goalPlan(db, { id: 'g', kind: 'personal', name: 'Trip', target_cents: 100000, saved_cents: 20000, target_date: '2027-01-12', account_id: null, color: '', icon: '', archived: false, updated_at: '', deleted: false }, '2026-12-10');
     expect(g.paysLeft).toBe(5); // 15, 22, 29 Dec, 5, 12 Jan
     expect(g.perPay).toBe(16000);
   });
   it('loan payoff', () => {
-    const p = projectLoan({ id: 'l', name: 'Car', balance_cents: 1000000, balance_date: '2026-12-01', annual_rate: 0, repayment_cents: 100000, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: '', deleted: false }, '2026-12-01');
+    const p = projectLoan({ id: 'l', name: 'Car', mode: 'interest', total_cents: 0, prior_paid_cents: 0, prior_paid_date: null, balance_cents: 1000000, balance_date: '2026-12-01', annual_rate: 0, repayment_cents: 100000, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: '', deleted: false }, '2026-12-01');
     expect(p.payments).toBe(10);
     expect(p.totalInterest).toBe(0);
-    const q = projectLoan({ id: 'l', name: 'Car', balance_cents: 1000000, balance_date: '2026-12-01', annual_rate: 12, repayment_cents: 5000, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: '', deleted: false }, '2026-12-01');
+    const q = projectLoan({ id: 'l', name: 'Car', mode: 'interest', total_cents: 0, prior_paid_cents: 0, prior_paid_date: null, balance_cents: 1000000, balance_date: '2026-12-01', annual_rate: 12, repayment_cents: 5000, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: '', deleted: false }, '2026-12-01');
     expect(q.neverPaysOff).toBe(true);
   });
 });
