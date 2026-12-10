@@ -3,9 +3,9 @@ import { DeletedSheet } from './sheets/DeletedSheet';
 import { settings, DEMO, db, today } from '../store/store';
 import { Icon } from './icons';
 import { Toast, toast } from './components';
-import { adoptedNotice, mfaState, session } from '../store/sync';
+import { adoptedNotice } from '../store/sync';
 import { locked } from '../store/lock';
-import { LockScreen, MfaGate, SecuritySheet } from './Security';
+import { LockScreen, SecuritySheet } from './Security';
 import { route, sheet, openSheet, type Tab } from './state';
 import { setBadge } from '../store/push';
 import { Home } from './screens/Home';
@@ -116,19 +116,11 @@ export function App() {
     if (route.value.params.get('pay') === '1' && st.onboarded) openSheet({ type: 'pay' });
   }, [route.value]);
 
-  // security first: the device lock, then the 6-digit code step — nothing else shows until they're done
+  // the device lock (if turned on) comes first — nothing else shows until it's unlocked
   if (locked.value) {
     return (
       <>
         <LockScreen />
-        <Toast />
-      </>
-    );
-  }
-  if (session.value && (mfaState.value === 'needs-code' || mfaState.value === 'needs-setup')) {
-    return (
-      <>
-        <MfaGate />
         <Toast />
       </>
     );

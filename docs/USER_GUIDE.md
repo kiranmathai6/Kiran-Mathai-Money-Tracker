@@ -93,12 +93,11 @@ Entries marked **Automatic** were recorded for you on schedule; **To confirm** o
 quick check; **Expected** ones (in Plan) haven't happened yet and don't count in your balance.
 
 ## Signing in and staying safe
-- **New phone or computer:** sign in with your email and password, then type the 6-digit code from your authenticator
-  app. That's it — the device then stays signed in, so you just open the app.
-- **Face ID / fingerprint (optional):** More → **Security** → Turn on. The app then asks for your face or finger when
-  you open it, and after 5 minutes away. Can't use it? Tap *Use my password instead*.
-- **Lost a phone?** On another device: More → Security → **Sign out my other devices**.
-- Keep the setup key you saved when you turned on two-step sign-in — it puts your codes on a new phone.
+- **New phone or computer:** sign in once with your email and password. The device then stays signed in, so you just
+  open the app.
+- **Face ID / fingerprint (optional):** offered after you sign in, or More → **Security** → Turn on. The app then asks
+  for your face or finger when you open it, and after 5 minutes away. Can't use it? Tap *Use my password instead*.
+- **Lost a phone?** On another device: More → Security → **Sign out my other devices**, then change your password.
 
 ## Privacy
 Your data stays on your device and, with cloud sync, in your own private database that only your login can open.

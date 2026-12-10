@@ -23,7 +23,7 @@ export function SyncButton() {
   const s = syncState.value;
   const icon = s === 'synced' || s === 'syncing' ? 'cloud' : 'cloud-off';
   const color = s === 'synced' ? 'var(--in)' : s === 'error' ? 'var(--out)' : s === 'syncing' ? 'var(--accent)' : 'var(--ink-3)';
-  const label = { off: 'Saved on this device', 'signed-out': 'Signed out', mfa: 'Code needed', syncing: 'Syncing…', synced: 'Synced', offline: 'Offline', error: 'Sync problem' }[s];
+  const label = { off: 'Saved on this device', 'signed-out': 'Signed out', syncing: 'Syncing…', synced: 'Synced', offline: 'Offline', error: 'Sync problem' }[s];
   return (
     <>
       <button class="icon-btn" aria-label={label} title={label} onClick={() => openSheet({ type: 'cloud' })} style={{ color }}>
