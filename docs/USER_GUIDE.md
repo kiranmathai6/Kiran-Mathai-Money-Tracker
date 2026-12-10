@@ -32,6 +32,16 @@ savings transfer, never as spending.
 payment. Monthly repayments are recorded automatically and stop by themselves when it's repaid. Paid extra? Tap
 **Extra repayment** and watch the finish date move closer.
 
+## Money you owe friends (Splitwise)
+**Plan → Loans → Money I owe (Splitwise).** Enter the total you owe and choose **Whenever I can** — there's no fixed
+repayment. Each time you pay some back, tap **Record a payment**; the card shows what's left, how far you are, and
+how much a week would clear it in 4 or 8 weeks. Owe more later? Tap **Edit** and change the total.
+
+## Saving for a trip
+**Plan → Savings → Plan a trip.** Enter how much you need; the date starts at the end of this month (change it if
+you like). The app shows how much to put aside each payday to get there. Spending while away goes under the
+**Travel** category so you can see what the trip cost.
+
 ## Joint savings
 **Plan → Savings**: your weekly contribution is recorded automatically. See the total, what you've added, this month,
 and history. If your partner adds money and you want it counted, tap **Partner added money** (never assumed).

@@ -9,7 +9,7 @@ import { weekPlan } from '../../lib/coach';
 import type { Loan, Txn } from '../../lib/types';
 import { Field, MoneyInput, Seg, Sheet, toast } from '../components';
 import { closeSheet, openSheet } from '../state';
-import { addExtraRepayment, archiveLoan, catIdByName, enterPay, saveFixedLoan, setupJoint } from '../actions';
+import { addExtraRepayment, archiveLoan, catIdByName, enterPay, saveFixedLoan, saveFlexibleDebt, setupJoint } from '../actions';
 import { Icon } from '../icons';
 
 function AccountPick({ value, onChange, spendOnly }: { value: string; onChange: (v: string) => void; spendOnly?: boolean }) {
@@ -100,11 +100,13 @@ export function PaySheet({ entry }: { entry?: Txn | null }) {
 
 /* ---------------- fixed-total loan ---------------- */
 
-export function FixedLoanSheet({ loan }: { loan?: Loan }) {
+export function FixedLoanSheet({ loan, flexible: startFlexible }: { loan?: Loan; flexible?: boolean }) {
   const t = today.value;
   const d = db.value;
-  const sched = loan?.schedule_id ? d.schedules.find((s) => s.id === loan.schedule_id) : undefined;
-  const status = loan ? fixedLoanStatus(d, loan, t) : null;
+  const saved = !!loan && d.loans.some((x) => x.id === loan.id);
+  const sched = loan?.schedule_id ? d.schedules.find((s) => s.id === loan.schedule_id && !s.deleted) : undefined;
+  const status = saved ? fixedLoanStatus(d, loan!, t) : null;
+  const [flexible, setFlexible] = useState(startFlexible ?? (saved && !sched));
   const [l, setL] = useState<Loan>(
     loan ?? { id: uid(), name: '', mode: 'fixed', total_cents: 0, prior_paid_cents: 0, prior_paid_date: null, balance_cents: 0, balance_date: t, annual_rate: 0, repayment_cents: 0, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: nowIso(), deleted: false },
   );
@@ -119,6 +121,10 @@ export function FixedLoanSheet({ loan }: { loan?: Loan }) {
     const rc = toCents(regular);
     if (!l.name.trim()) return toast('Give the loan a name');
     if (!(tc > 0)) return toast('Enter the total to repay');
+    if (flexible) {
+      saveFlexibleDebt({ ...l, total_cents: tc, prior_paid_cents: toCents(prior || '0') || 0 });
+      return closeSheet();
+    }
     if (!(rc > 0)) return toast('Enter the regular repayment');
     if (!account) return toast('Add an account first');
     saveFixedLoan({ loan: { ...l, total_cents: tc, prior_paid_cents: toCents(prior || '0') || 0 }, regular: rc, freq, nextDate: next, accountId: account });
@@ -131,15 +137,15 @@ export function FixedLoanSheet({ loan }: { loan?: Loan }) {
   const n = rc > 0 ? Math.ceil(left / rc) : 0;
   return (
     <Sheet
-      title={loan ? 'Edit loan' : 'New loan to repay'}
+      title={saved ? 'Edit' : flexible ? 'Money I owe' : 'New loan to repay'}
       onClose={closeSheet}
       footer={
         <>
-          {loan && (
+          {saved && (
             <button
               class="btn soft"
               onClick={() => {
-                archiveLoan(loan);
+                archiveLoan(loan!);
                 closeSheet();
               }}
             >
@@ -154,9 +160,19 @@ export function FixedLoanSheet({ loan }: { loan?: Loan }) {
     >
       <div class="fields">
         <Field label="Name">
-          <input class="input" value={l.name} placeholder="e.g. Loan from family" onInput={(e) => setL({ ...l, name: e.currentTarget.value })} />
+          <input class="input" value={l.name} placeholder={flexible ? 'e.g. Splitwise' : 'e.g. Student loan'} onInput={(e) => setL({ ...l, name: e.currentTarget.value })} />
         </Field>
-        <Field label="Total to repay" hint="The full amount you've agreed to pay back. You can change it any time.">
+        <Field label="How you'll pay it back">
+          <Seg
+            value={flexible ? 'flex' : 'regular'}
+            onChange={(v) => setFlexible(v === 'flex')}
+            options={[
+              { value: 'regular', label: 'Same amount regularly' },
+              { value: 'flex', label: 'Whenever I can' },
+            ]}
+          />
+        </Field>
+        <Field label={flexible ? 'Total I owe' : 'Total to repay'} hint={flexible ? 'If you owe more later (e.g. new shared bills), just edit this.' : "The full amount you've agreed to pay back. You can change it any time."}>
           <MoneyInput value={total} onInput={setTotal} />
         </Field>
         <div class="fields-2">
@@ -170,6 +186,8 @@ export function FixedLoanSheet({ loan }: { loan?: Loan }) {
         <div class="hint" style={{ marginTop: -6 }}>
           Repayments made before you started using the app. They're counted as repaid but not taken from your balance again.
         </div>
+        {!flexible && (
+          <>
         <div class="fields-2">
           <Field label="Regular repayment">
             <MoneyInput value={regular} onInput={setRegular} />
@@ -192,7 +210,9 @@ export function FixedLoanSheet({ loan }: { loan?: Loan }) {
         <Field label="Paid from">
           <AccountPick value={account} onChange={setAccount} spendOnly />
         </Field>
-        {tc > 0 && rc > 0 && (
+          </>
+        )}
+        {!flexible && tc > 0 && rc > 0 && (
           <div class="card" style={{ background: 'var(--surface-2)' }}>
             <div class="kv">
               <span>Still to repay</span>
@@ -219,6 +239,7 @@ export function ExtraRepaymentSheet({ loan }: { loan: Loan }) {
   const t = today.value;
   const d = db.value;
   const sched = loan.schedule_id ? d.schedules.find((s) => s.id === loan.schedule_id) : undefined;
+  const flexible = !sched || sched.deleted;
   const [v, setV] = useState('');
   const [date, setDate] = useState(t);
   const [account, setAccount] = useState(sched?.account_id ?? spendableAccounts(d)[0]?.id ?? '');
@@ -226,7 +247,7 @@ export function ExtraRepaymentSheet({ loan }: { loan: Loan }) {
   const eff = cents > 0 ? extraRepaymentEffect(d, loan, t, cents) : null;
   return (
     <Sheet
-      title="Extra repayment"
+      title={flexible ? 'Record a payment' : 'Extra repayment'}
       onClose={closeSheet}
       footer={
         <button
@@ -245,10 +266,10 @@ export function ExtraRepaymentSheet({ loan }: { loan: Loan }) {
       {eff && (
         <div class="card fade-in" style={{ background: 'var(--in-soft)', borderColor: 'transparent', marginBottom: 12 }}>
           <div style={{ fontWeight: 800 }}>
-            {eff.after.done ? 'This pays it off completely 🎉' : eff.paymentsSaved > 0 ? `${eff.paymentsSaved} repayment${eff.paymentsSaved === 1 ? '' : 's'} sooner` : 'Smaller final repayment'}
+            {eff.after.done ? 'This pays it off completely 🎉' : flexible ? `${money(eff.after.outstanding)} left after this` : eff.paymentsSaved > 0 ? `${eff.paymentsSaved} repayment${eff.paymentsSaved === 1 ? '' : 's'} sooner` : 'Smaller final repayment'}
           </div>
           <div class="muted" style={{ fontSize: 13.5, fontWeight: 550 }}>
-            {eff.after.done ? `${money(eff.before.outstanding)} cleared.` : `Left to repay ${money(eff.after.outstanding)} · finished ${eff.after.completion ? displayMonth(eff.after.completion) : '—'}${eff.before.completion && eff.after.completion !== eff.before.completion ? ` instead of ${displayMonth(eff.before.completion)}` : ''}.`}
+            {eff.after.done ? `${money(eff.before.outstanding)} cleared.` : flexible ? `${Math.round(((eff.before.repaid + cents) / Math.max(1, eff.before.total)) * 100)}% paid off.` : `Left to repay ${money(eff.after.outstanding)} · finished ${eff.after.completion ? displayMonth(eff.after.completion) : '—'}${eff.before.completion && eff.after.completion !== eff.before.completion ? ` instead of ${displayMonth(eff.before.completion)}` : ''}.`}
           </div>
         </div>
       )}

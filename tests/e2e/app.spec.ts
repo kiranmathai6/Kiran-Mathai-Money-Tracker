@@ -203,3 +203,31 @@ test('a mistaken entry can be deleted (with confirmation) and restored', async (
   await page.goto('./#/activity');
   await expect(page.locator('.lrow', { hasText: 'Typo shop' })).toBeVisible();
 });
+
+test('a pay-when-I-can debt (Splitwise) and a trip goal', async ({ page }) => {
+  await onboard(page);
+  await page.goto('./#/plan?tab=loans');
+  await page.getByRole('button', { name: /Money I owe/ }).click();
+  await expect(page.getByRole('tab', { name: 'Whenever I can', selected: true })).toBeVisible();
+  await expect(page.getByText('Regular repayment')).toHaveCount(0);
+  await page.locator('input.input.num').first().fill('300');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const card = page.locator('.loan-card', { hasText: 'Splitwise' });
+  await expect(card).toContainText('$300.00');
+  await expect(card).toContainText('Clear in 4 weeks');
+  await card.getByRole('button', { name: 'Record a payment' }).click();
+  await page.getByRole('textbox', { name: 'Amount' }).fill('120');
+  await expect(page.getByText('$180.00 left after this')).toBeVisible();
+  await page.getByRole('button', { name: 'Record repayment' }).click();
+  await expect(card).toContainText('$180.00');
+  await expect(card).toContainText('40%');
+  // the payment comes out of the balance: 2000 - 900 rent - 120
+  await page.goto('./#/home');
+  await expect(page.locator('.hero-pill').first()).toContainText('$980.00');
+
+  await page.goto('./#/plan?tab=goals');
+  await page.getByRole('button', { name: 'Plan a trip' }).click();
+  await page.locator('input.input.num').first().fill('600');
+  await page.getByRole('button', { name: 'Save goal' }).or(page.getByRole('button', { name: 'Save', exact: true })).first().click();
+  await expect(page.locator('.lrow', { hasText: 'Trip' })).toBeVisible();
+});

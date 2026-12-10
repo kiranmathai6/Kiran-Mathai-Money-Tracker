@@ -211,10 +211,11 @@ export interface FixedLoanInput {
 /** Save a fixed-total loan and its repayment schedule (created or updated together). */
 export function saveFixedLoan({ loan, regular, freq, nextDate, accountId }: FixedLoanInput) {
   const existing = loan.schedule_id ? db.value.schedules.find((s) => s.id === loan.schedule_id) : undefined;
+  const revived = !!existing?.deleted;
   const rhythm = { freq: (freq === 'monthly' ? 'monthly' : 'weekly') as Schedule['freq'], interval: freq === 'fortnightly' ? 2 : 1 };
   let schedule: Schedule;
   if (existing) {
-    const moved = existing.anchor_date !== nextDate || existing.freq !== rhythm.freq || existing.interval !== rhythm.interval;
+    const moved = revived || existing.anchor_date !== nextDate || existing.freq !== rhythm.freq || existing.interval !== rhythm.interval;
     schedule = {
       ...existing,
       name: loan.name,
@@ -247,6 +248,15 @@ export function saveFixedLoan({ loan, regular, freq, nextDate, accountId }: Fixe
   upsert('loans', { ...loan, mode: 'fixed', schedule_id: schedule.id, repayment_cents: regular, repayment_freq: freq, name: loan.name.trim() });
   runAutomation();
   toast('Loan saved');
+}
+
+/** A debt with no fixed repayments (e.g. Splitwise): paid off whenever you can. Ends any old schedule; past entries stay. */
+export function saveFlexibleDebt(loan: Loan) {
+  const sched = loan.schedule_id ? db.value.schedules.find((s) => s.id === loan.schedule_id && !s.deleted) : undefined;
+  // the old schedule is retired (soft delete) but stays linked, so its past repayments still count
+  if (sched) upsert('schedules', { ...sched, deleted: true });
+  upsert('loans', { ...loan, mode: 'fixed', repayment_cents: 0, name: loan.name.trim() });
+  toast('Saved — record a payment whenever you pay some off');
 }
 
 export function addExtraRepayment(loan: Loan, cents: number, date: string, accountId: string) {

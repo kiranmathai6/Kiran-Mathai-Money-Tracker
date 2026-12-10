@@ -65,7 +65,7 @@ function Sheets() {
     case 'loan':
       return s.loan?.mode === 'fixed' ? <FixedLoanSheet key={k} loan={s.loan} /> : <LoanSheet key={k} loan={s.loan} />;
     case 'loan-fixed':
-      return <FixedLoanSheet key={k} loan={s.loan} />;
+      return <FixedLoanSheet key={k} loan={s.loan} flexible={s.flexible} />;
     case 'loan-extra':
       return <ExtraRepaymentSheet key={k} loan={s.loan} />;
     case 'pay':

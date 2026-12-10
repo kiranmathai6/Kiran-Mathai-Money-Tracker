@@ -12,7 +12,12 @@ import { catOf, go, openSheet, route, txnVisual } from '../state';
 import { SyncButton } from './Home';
 import { TxnRow } from './Activity';
 import { projectedToTxn } from '../actions';
-import type { Schedule } from '../../lib/types';
+import type { Loan, Schedule } from '../../lib/types';
+import { nowIso, uid } from '../../store/store';
+
+function newDebt(name: string): Loan {
+  return { id: uid(), name, mode: 'fixed', total_cents: 0, prior_paid_cents: 0, prior_paid_date: null, balance_cents: 0, balance_date: today.value, annual_rate: 0, repayment_cents: 0, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: nowIso(), deleted: false };
+}
 
 type PlanTab = 'calendar' | 'schedules' | 'money' | 'budgets' | 'goals' | 'loans';
 
@@ -318,6 +323,16 @@ function Goals() {
           </button>
         </div>
         {!goals.length && <Empty icon="piggy" text="Saving for something? Add a goal and a date — the app works out how much to put aside each payday. Start with an emergency fund (see Money plan)." />}
+        {!goals.some((g) => g.icon === 'plane') && (
+          <div style={{ padding: '4px 18px 14px' }}>
+            <button
+              class="btn soft block"
+              onClick={() => openSheet({ type: 'goal', goal: { id: uid(), kind: 'personal', name: 'Trip', target_cents: 0, saved_cents: 0, target_date: endOfMonth(t), account_id: null, color: '#06B6D4', icon: 'plane', archived: false, updated_at: nowIso(), deleted: false } })}
+            >
+              <Icon name="plane" size={16} /> Plan a trip
+            </button>
+          </div>
+        )}
         {goals.map((g) => {
           const p = goalPlan(d, g, t);
           return (
@@ -382,11 +397,14 @@ function Loans() {
           })}
         </section>
       )}
-      <div class="btn-row">
-        <button class="btn soft" onClick={() => openSheet({ type: 'loan-fixed' })}>
-          <Icon name="plus" size={16} /> Set amount to repay
+      <div class="stack" style={{ gap: 8 }}>
+        <button class="btn soft block" onClick={() => openSheet({ type: 'loan-fixed' })}>
+          <Icon name="plus" size={16} /> Loan with a set amount to repay
         </button>
-        <button class="btn soft" onClick={() => openSheet({ type: 'loan' })}>
+        <button class="btn soft block" onClick={() => openSheet({ type: 'loan-fixed', flexible: true, loan: newDebt('Splitwise') })}>
+          <Icon name="users" size={16} /> Money I owe (Splitwise)
+        </button>
+        <button class="btn soft block" onClick={() => openSheet({ type: 'loan' })}>
           <Icon name="plus" size={16} /> Loan with interest
         </button>
       </div>

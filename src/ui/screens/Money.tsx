@@ -330,7 +330,7 @@ export function LoanTracker({ loan, compact = false }: { loan: Loan; compact?: b
         </Ring>
         <div class="grow">
           <div class="t1">{loan.name}</div>
-          <div class="t2">{s.done ? 'Repaid in full 🎉' : s.nextDate ? `${money(s.nextAmount)} ${rel(s.nextDate, t)} · ${s.paymentsLeft} to go` : `${money(s.outstanding)} left`}</div>
+          <div class="t2">{s.done ? 'Repaid in full 🎉' : !s.schedule ? 'Pay when you can' : s.nextDate ? `${money(s.nextAmount)} ${rel(s.nextDate, t)} · ${s.paymentsLeft} to go` : `${money(s.outstanding)} left`}</div>
         </div>
         <div style={{ textAlign: 'right' }}>
           <div class="amt">{money(s.outstanding)}</div>
@@ -380,30 +380,51 @@ export function LoanTracker({ loan, compact = false }: { loan: Loan; compact?: b
           </span>
         ))}
       </div>
+      {!s.schedule && !s.done ? (
+        <div class="tiles loan-tiles">
+          <div>
+            <div class="label">Payments made</div>
+            <div class="v">{s.history.filter((h) => h.type !== 'before').length}</div>
+            <div class="muted" style={{ fontSize: 12.5 }}>
+              so far
+            </div>
+          </div>
+          {[4, 8].map((w) => (
+            <div key={w}>
+              <div class="label">Clear in {w} weeks</div>
+              <div class="v amt">{money(Math.ceil(s.outstanding / w / 100) * 100)}</div>
+              <div class="muted" style={{ fontSize: 12.5 }}>
+                a week
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
       <div class="tiles loan-tiles">
-        <div>
-          <div class="label">Next payment</div>
-          <div class="v">{s.nextDate ? displayDate(s.nextDate, t, false) : '—'}</div>
-          <div class="muted amt" style={{ fontSize: 12.5 }}>
-            {s.nextDate ? money(s.nextAmount) : s.done ? 'all done' : ''}
+          <div>
+            <div class="label">Next payment</div>
+            <div class="v">{s.nextDate ? displayDate(s.nextDate, t, false) : '—'}</div>
+            <div class="muted amt" style={{ fontSize: 12.5 }}>
+              {s.nextDate ? money(s.nextAmount) : s.done ? 'all done' : ''}
+            </div>
+          </div>
+          <div>
+            <div class="label">Payments left</div>
+            <div class="v">{s.paymentsLeft}</div>
+            <div class="muted" style={{ fontSize: 12.5 }}>
+              {s.monthsLeft} month{s.monthsLeft === 1 ? '' : 's'}
+            </div>
+          </div>
+          <div>
+            <div class="label">Finished</div>
+            <div class="v">{s.completion ? displayMonth(s.completion) : '—'}</div>
+            <div class="muted amt" style={{ fontSize: 12.5 }}>
+              {s.paymentsLeft > 1 ? `last ${money(s.finalAmount)}` : ''}
+            </div>
           </div>
         </div>
-        <div>
-          <div class="label">Payments left</div>
-          <div class="v">{s.paymentsLeft}</div>
-          <div class="muted" style={{ fontSize: 12.5 }}>
-            {s.monthsLeft} month{s.monthsLeft === 1 ? '' : 's'}
-          </div>
-        </div>
-        <div>
-          <div class="label">Finished</div>
-          <div class="v">{s.completion ? displayMonth(s.completion) : '—'}</div>
-          <div class="muted amt" style={{ fontSize: 12.5 }}>
-            {s.paymentsLeft > 1 ? `last ${money(s.finalAmount)}` : ''}
-          </div>
-        </div>
-      </div>
-      {totalPays > 0 && totalPays <= 120 && (
+      )}
+      {!!s.schedule && totalPays > 0 && totalPays <= 120 && (
         <div class="pay-dots" aria-label={`${paidPays} of ${totalPays} repayments made`}>
           {Array.from({ length: totalPays }, (_, i) => (
             <i key={i} class={i < paidPays ? 'on' : i === paidPays ? 'next' : ''} />
@@ -412,7 +433,7 @@ export function LoanTracker({ loan, compact = false }: { loan: Loan; compact?: b
       )}
       <div class="btn-row" style={{ marginTop: 14 }}>
         <button class="btn primary" onClick={() => openSheet({ type: 'loan-extra', loan })} disabled={s.done}>
-          <Icon name="plus" size={16} /> Extra repayment
+          <Icon name="plus" size={16} /> {s.schedule ? 'Extra repayment' : 'Record a payment'}
         </button>
       </div>
       <div class="label" style={{ margin: '16px 0 4px' }}>

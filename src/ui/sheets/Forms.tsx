@@ -275,14 +275,15 @@ export function GoalSheet({ goal }: { goal?: Goal }) {
   const [g, setG] = useState<Goal>(goal ?? { id: uid(), kind: 'personal', name: '', target_cents: 0, saved_cents: 0, target_date: null, account_id: null, color: '#10B981', icon: 'piggy', archived: false, updated_at: nowIso(), deleted: false });
   const [target, setTarget] = useState(g.target_cents ? centsToInput(g.target_cents) : '');
   const [saved, setSaved] = useState(g.saved_cents ? centsToInput(g.saved_cents) : '');
+  const isSaved = !!goal && db.value.goals.some((x) => x.id === goal.id);
   const preview = goalPlan(db.value, { ...g, target_cents: toCents(target) || 0, saved_cents: toCents(saved) || 0 }, today.value);
   return (
     <Sheet
-      title={goal ? g.name : 'New goal'}
+      title={isSaved ? g.name : g.name ? `New goal: ${g.name}` : 'New goal'}
       onClose={closeSheet}
       footer={
         <>
-          {goal && (
+          {isSaved && (
             <button class="btn soft" onClick={() => openSheet({ type: 'goal-add', goal: g })}>
               <Icon name="plus" size={18} /> Add money
             </button>

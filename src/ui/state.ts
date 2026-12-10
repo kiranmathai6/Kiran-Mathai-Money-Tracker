@@ -33,7 +33,7 @@ export type SheetState =
   | { type: 'day'; date: string }
   | { type: 'help' }
   | { type: 'pay'; entry?: Txn | null }
-  | { type: 'loan-fixed'; loan?: Loan }
+  | { type: 'loan-fixed'; loan?: Loan; flexible?: boolean }
   | { type: 'loan-extra'; loan: Loan }
   | { type: 'joint-setup' }
   | { type: 'deleted' };
