@@ -5,13 +5,12 @@ Written for the owner (no coding needed) and for future developer sessions.
 ## A. One-time cloud setup (Supabase)
 1. Sign in at https://supabase.com and open your existing project (or create a free one, region: Sydney).
 2. **SQL Editor → New query**. Paste and run each file from `supabase/migrations/` **in filename order**:
-   `…_schema.sql`, `…_automation.sql`, `…_cron.sql`, `…_money_plan.sql`, `…_harden.sql`, `…_realtime.sql` (live updates between devices), `…_mfa.sql` (two-step sign-in enforced by the database). Each is safe to run again; none touches your old tables.
+   `…_schema.sql`, `…_automation.sql`, `…_cron.sql`, `…_money_plan.sql`, `…_harden.sql`, `…_realtime.sql` (live updates between devices), `…_mfa.sql` then `…_mfa_off.sql` (two-step sign-in was tried and switched off at the owner's request — run both; together they change nothing). Each is safe to run again; none touches your old tables.
    (A developer session with a Supabase access token can do this step for you — see A8.)
    - If `…_cron.sql` says the extension isn't available: **Database → Extensions**, search `pg_cron`, enable it, run the file again.
 3. **Project Settings → API**: copy the *Project URL* and the *anon / publishable* key.
 4. Create your login in Supabase: **Authentication → Users → Add user** (your email + a strong password; tick
-   *Auto confirm*). The app itself never offers sign-up. Then in the app: **More → Cloud sync & sign in** → sign in →
-   the app walks you through two-step sign-in (an authenticator app) once.
+   *Auto confirm*). The app itself never offers sign-up. Then in the app: **More → Cloud sync & sign in** → sign in.
 5. Back in Supabase: **Authentication → Sign In / Providers → turn OFF "Allow new users to sign up"**,
    so nobody else can create a login in your project.
 6. *(Not used — the owner chose a fresh start; see section G.)* Old records could otherwise be imported via **More → Bring across my old records**.
@@ -80,19 +79,13 @@ automatically. The app icon also shows a badge with the number of things waiting
   `select tag, name, count(*) from schedules where not deleted group by 1,2 having count(*) > 1;` (should return nothing).
 
 ## J. Sign-in security
-- **Two-step sign-in (MFA):** email + password, then a 6-digit code from an authenticator app (iPhone Passwords,
-  Google/Microsoft Authenticator). Set up once on the first device; each new device asks for the code once and then
-  stays signed in (Supabase refreshes the session; it keeps its two-step level). Enforced by the database
-  (`…_mfa.sql`): once a login has a verified authenticator, a password-only session can't read or write anything.
-- **Face ID / fingerprint lock (optional, per device):** More → Security. Locks on opening and after 5 minutes away;
-  "Use my password instead" (password + code) always works. It protects an unlocked device — the cloud data itself
-  is protected by the password + code.
-- **Lost a device:** on another device, More → Security → *Sign out my other devices*. Consider changing your password
-  (Supabase → Authentication → Users → your user → Send password recovery, or set it there).
-- **Lost the authenticator app and the saved setup key:** in Supabase → **SQL Editor** run
-  `delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'YOUR EMAIL');`
-  then sign in again — the app asks you to set up a new authenticator. (Removes only the second step; no money data
-  is touched.)
+- **Sign-in:** email + password. Each device then stays signed in (Supabase refreshes the session) until you sign out.
+  The owner chose not to use an authenticator app (two-step sign-in); it is switched off in the database too.
+- **Face ID / fingerprint lock (optional, per device):** offered right after signing in, or More → Security. Locks on
+  opening and after 5 minutes away; "Use my password instead" always works. It protects an unlocked device.
+- **Lost a device:** on another device, More → Security → *Sign out my other devices*, and change your password
+  (Supabase → Authentication → Users → your user).
+- Use a strong, unique password (a password manager helps) — it is the only thing protecting the cloud copy.
 - Keep **Authentication → Sign In / Providers → Allow new users to sign up** OFF.
 
 ## F. For developers

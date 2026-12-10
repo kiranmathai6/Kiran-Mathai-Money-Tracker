@@ -1,7 +1,7 @@
 /**
  * Optional app lock with Face ID / Touch ID / fingerprint / Windows Hello (WebAuthn, platform authenticator).
  * It keeps other people out of the app on an unlocked phone or computer. It does not replace the sign-in:
- * your data in the cloud is protected by your password + 6-digit code (enforced by the database).
+ * your data in the cloud is protected by your login (password) and the database rules.
  * Locks when the app opens and when you come back after LOCK_AFTER_MS away. Nothing leaves the device.
  */
 import { signal } from '@preact/signals';

@@ -132,32 +132,16 @@ if (!grantsOk) failures++;
 const rlsOk = ownCount > 0 && otherCount === 0 && anonBlocked && crossWriteBlocked && deleteBlocked;
 console.log(`security: owner sees ${ownCount}, other user sees ${otherCount}, anonymous blocked=${anonBlocked}, cross-user write blocked=${crossWriteBlocked}, hard delete blocked=${deleteBlocked} ${rlsOk ? '✓' : '✗'}`);
 if (!rlsOk) failures++;
-// two-step sign-in: once U1 has a verified factor, a password-only session (aal1) sees nothing and can't write
+// two-step sign-in is switched off (owner's choice): even with an authenticator on record, password sign-in works
 const asAal = (uid: string, aal: string, sql: string) =>
   psql(`set role authenticated; set request.jwt.claim.sub = '${uid}'; set request.jwt.claims = '{"sub":"${uid}","aal":"${aal}"}'; ${sql}`);
-const beforeMfa = Number(asAal(U1, 'aal1', 'select count(*) from public.transactions'));
 psql(`insert into auth.mfa_factors (user_id, status) values ('${U1}', 'verified')`);
 const aal1Sees = Number(asAal(U1, 'aal1', 'select count(*) from public.transactions'));
-const aal2Sees = Number(asAal(U1, 'aal2', 'select count(*) from public.transactions'));
-let aal1WriteBlocked = false;
-try {
-  asAal(U1, 'aal1', `insert into public.accounts (user_id, id, name) values ('${U1}', 'mfa-test', 'x')`);
-} catch {
-  aal1WriteBlocked = true;
-}
-let aal2Write = false;
-try {
-  asAal(U1, 'aal2', `insert into public.accounts (user_id, id, name) values ('${U1}', 'mfa-test', 'x')`);
-  aal2Write = true;
-} catch {
-  /* fails the check below */
-}
-const otherUnaffected = Number(asAal(U2, 'aal1', 'select count(*) from public.transactions')) === otherCount;
-const mfaOk = beforeMfa === ownCount && aal1Sees === 0 && aal2Sees === ownCount && aal1WriteBlocked && aal2Write && otherUnaffected;
-console.log(`two-step sign-in: before setup sees ${beforeMfa}; after setup password-only sees ${aal1Sees}, write blocked=${aal1WriteBlocked}; with code sees ${aal2Sees}, can write=${aal2Write} ${mfaOk ? '✓' : '✗'}`);
-if (!mfaOk) failures++;
+const mfaPolicies = psql(`select count(*) from pg_policies where policyname = 'mfa_required'`);
+const mfaOff = aal1Sees === ownCount && mfaPolicies === '0';
+console.log(`password sign-in (no authenticator needed): sees ${aal1Sees}, extra code rules left ${mfaPolicies} ${mfaOff ? '✓' : '✗'}`);
+if (!mfaOff) failures++;
 psql(`delete from auth.mfa_factors where user_id = '${U1}'`);
-psql(`delete from public.accounts where id = 'mfa-test'`);
 const liveTables = psql(`select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'`);
 console.log(`live updates between devices: ${liveTables} tables ${liveTables === '9' ? '✓' : '✗'}`);
 if (liveTables !== '9') failures++;

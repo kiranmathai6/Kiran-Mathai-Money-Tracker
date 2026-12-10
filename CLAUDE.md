@@ -43,10 +43,9 @@ Open `http://localhost:5173/?demo` for the app with fictional sample data (separ
   login that already has data it discards its own local setup (a safety copy stays on the device) and loads the cloud;
   only the first device ever uploads its setup. Open devices hear about each other's changes live (Supabase realtime),
   with focus/30 s polling as the fallback.
-  **Sign-in security:** email + password + TOTP code (MFA), enforced by the database (`_mfa.sql`: restrictive
-  `mfa_required` policies need JWT `aal2` once a factor is verified); sync pauses until `aal2`. No sign-up in the app
-  (sign-ups are off in Supabase). Optional Face ID / fingerprint device lock (`src/store/lock.ts`, WebAuthn).
-  UI: `src/ui/Security.tsx`. Tested: `tests/e2e/sync.spec.ts` (stand-in server does real TOTP). Sign-out uploads pending changes, then clears the device. Setup
+  **Sign-in:** email + password; each device stays signed in until sign-out. The owner chose **no authenticator
+  app / MFA** (added then removed: `_mfa.sql` + `_mfa_off.sql`). No sign-up in the app (sign-ups are off in Supabase).
+  Optional Face ID / fingerprint device lock (`src/store/lock.ts`, WebAuthn), offered after sign-in; UI `src/ui/Security.tsx`. Sign-out uploads pending changes, then clears the device. Setup
   (onboarding) updates existing commitments instead of adding new ones; built-in categories have fixed ids
   (`cat-<kind>-<name>`). Tested with two devices against a stand-in Supabase: `tests/e2e/sync.spec.ts`.
 - `src/ui/` — `App.tsx` (shell, routing via hash `#/tab?params`), `screens/*`, `sheets/*` (bottom-sheet forms), `actions.ts`.

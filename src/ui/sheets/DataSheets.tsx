@@ -8,6 +8,7 @@ import { displayDate } from '../../lib/dates';
 import { money } from '../../lib/money';
 import { Icon } from '../icons';
 import { Field, Sheet, toast } from '../components';
+import { offerLock } from '../Security';
 import { catOf, closeSheet, openSheet } from '../state';
 import type { Txn } from '../../lib/types';
 
@@ -250,9 +251,10 @@ export function CloudSheet() {
               disabled={busy || !email || !pw}
               onClick={() =>
                 run(async () => {
-                  const m = await signIn(email, pw);
-                  if (m === 'ok') toast('Signed in — syncing');
-                  closeSheet(); // the code step (or its one-time setup) takes over the screen
+                  await signIn(email, pw);
+                  toast('Signed in — syncing');
+                  closeSheet();
+                  void offerLock();
                 })
               }
             >
@@ -269,7 +271,7 @@ export function CloudSheet() {
               </div>
               <div class="kv">
                 <span>Status</span>
-                <span class={s === 'synced' ? 'in' : s === 'error' ? 'out' : ''}>{{ off: 'Off', 'signed-out': 'Signed out', mfa: 'Waiting for your code', syncing: 'Syncing…', synced: 'Up to date', offline: 'Offline', error: 'Problem' }[s]}</span>
+                <span class={s === 'synced' ? 'in' : s === 'error' ? 'out' : ''}>{{ off: 'Off', 'signed-out': 'Signed out', syncing: 'Syncing…', synced: 'Up to date', offline: 'Offline', error: 'Problem' }[s]}</span>
               </div>
               {lastSynced.value && (
                 <div class="kv">
