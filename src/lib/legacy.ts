@@ -185,6 +185,7 @@ export function convertLegacy(src: LegacyData, existing: DB, now: string): Legac
 /** Reads v1 data saved in this browser (same web address as the old app). */
 export function readLegacyLocal(): LegacyData | null {
   try {
+    if (new URLSearchParams(location.search).has('demo')) return null;
     const raw = localStorage.getItem('mathai_v2');
     if (!raw) return null;
     const d = JSON.parse(raw);

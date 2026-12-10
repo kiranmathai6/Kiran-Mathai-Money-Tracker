@@ -1,5 +1,5 @@
 /** Personalised insights: comparisons, unusual spending, automatic summaries, subscriptions. */
-import { addDays, type ISODate } from './dates';
+import { addDays, diffDays, type ISODate } from './dates';
 import { byCategory, live, totalsBetween } from './ledger';
 import { money } from './money';
 import { shiftPeriod, type Period, type PeriodPrefs } from './periods';
@@ -15,15 +15,26 @@ export interface CategoryRow {
   change: number; // % vs average (or previous when no average)
 }
 
-export function compareCategories(txns: Txn[], per: Period, prefs: PeriodPrefs, n = 4): CategoryRow[] {
+/**
+ * For a period that is still in progress, earlier periods are compared over the same
+ * number of days ("so far this month vs. the first 10 days of previous months"),
+ * so a half-finished month never looks like a big drop.
+ */
+export function comparableEnd(p: Period, current: Period, today?: ISODate): ISODate {
+  if (!today || today < current.start || today >= current.end) return p.end;
+  const e = addDays(p.start, diffDays(today, current.start));
+  return e < p.end ? e : p.end;
+}
+
+export function compareCategories(txns: Txn[], per: Period, prefs: PeriodPrefs, n = 4, today?: ISODate): CategoryRow[] {
   const cur = byCategory(txns, per.start, per.end);
   const prevPer = shiftPeriod(per, -1, prefs);
-  const prev = byCategory(txns, prevPer.start, prevPer.end);
+  const prev = byCategory(txns, prevPer.start, comparableEnd(prevPer, per, today));
   const hist: Map<string, number>[] = [];
   let p = per;
   for (let i = 0; i < n; i++) {
     p = shiftPeriod(p, -1, prefs);
-    hist.push(byCategory(txns, p.start, p.end));
+    hist.push(byCategory(txns, p.start, comparableEnd(p, per, today)));
   }
   const firstDate = live(txns).reduce<ISODate | null>((m, t) => (m == null || t.date < m ? t.date : m), null);
   const keys = new Set<string>([...cur.keys(), ...prev.keys()]);
@@ -106,7 +117,7 @@ export function generateInsights(db: DB, today: ISODate, per: Period): Insight[]
     });
   }
 
-  const rows = compareCategories(db.transactions, per, prefs);
+  const rows = compareCategories(db.transactions, per, prefs, 4, today);
   for (const r of rows.slice(0, 6)) {
     if (r.average > 0 && r.change >= 40 && r.current - r.average >= 3000) {
       out.push({ id: 'spike-' + r.category_id, tone: 'warn', icon: 'trend-up', title: `${catName(r.category_id)} is up ${Math.round(r.change)}%`, body: `${money(r.current)} so far vs. your usual ${money(r.average)}.` });

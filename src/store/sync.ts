@@ -7,7 +7,7 @@
 import { signal } from '@preact/signals';
 import type { SupabaseClient, Session } from '@supabase/supabase-js';
 import { TABLES, type BaseRow, type TableName } from '../lib/types';
-import { clearDirty, db, dirty, mergeRemote, onLocalChange, runAutomation } from './store';
+import { clearDirty, db, dirty, mergeRemote, onLocalChange, runAutomation, DEMO } from './store';
 
 export type SyncState = 'off' | 'signed-out' | 'syncing' | 'synced' | 'offline' | 'error';
 export const syncState = signal<SyncState>('off');
@@ -24,6 +24,7 @@ export interface CloudConf {
 }
 
 export function getConf(): CloudConf | null {
+  if (DEMO) return null;
   try {
     const c = JSON.parse(localStorage.getItem(CONF_KEY) || 'null');
     if (c?.url && c?.key) return c;

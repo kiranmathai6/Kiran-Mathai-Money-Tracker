@@ -111,3 +111,19 @@ describe('budgets, goals, loans', () => {
     expect(q.neverPaysOff).toBe(true);
   });
 });
+
+import { compareCategories } from '../../src/lib/insights';
+describe('comparisons for a period in progress', () => {
+  it('compares the first N days with the first N days of earlier periods', () => {
+    const prefs = { weekStart: 2, fortnightAnchor: '2026-12-03' };
+    const tx = [
+      txn({ id: 'a', date: '2026-11-05', amount_cents: 1000 }),
+      txn({ id: 'b', date: '2026-11-25', amount_cents: 9000 }), // late in November: excluded from "so far" comparison
+      txn({ id: 'c', date: '2026-12-04', amount_cents: 1000 }),
+    ];
+    const per = periodContaining('month', '2026-12-10', prefs);
+    const [row] = compareCategories(tx, per, prefs, 1, '2026-12-10');
+    expect(row.previous).toBe(1000);
+    expect(row.change).toBe(0);
+  });
+});

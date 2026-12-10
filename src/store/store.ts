@@ -9,8 +9,10 @@ import { defaultCategories, defaultSettings } from '../lib/defaults';
 import { generateDue } from '../lib/schedule';
 import { emptyDB, TABLES, type BaseRow, type DB, type Settings, type TableName } from '../lib/types';
 
-const DB_KEY = 'mm_db_v2';
-const DIRTY_KEY = 'mm_dirty_v2';
+/** Demo mode (?demo in the address) uses separate storage and never touches real data. */
+export const DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
+const DB_KEY = DEMO ? 'mm_demo_db' : 'mm_db_v2';
+const DIRTY_KEY = DEMO ? 'mm_demo_dirty' : 'mm_dirty_v2';
 
 export const uid = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
