@@ -1,9 +1,8 @@
 import { useState } from 'preact/hooks';
 import { db, today, upsert, nowIso, uid } from '../../store/store';
-import { getConf, setConf, resetClient, session, signIn, signOut, signUp, syncNow, syncState, syncError, lastSynced, getClient, fetchLegacyTables } from '../../store/sync';
+import { getConf, setConf, resetClient, session, signIn, signOut, signUp, syncNow, syncState, syncError, lastSynced } from '../../store/sync';
 import { parseStatement, planImport, type ImportAction } from '../../lib/csv';
-import { convertLegacy, legacyFromTables, looksLikeLegacy, readLegacyLocal, type LegacyData, type LegacyResult } from '../../lib/legacy';
-import { activeAccounts, totalsBetween } from '../../lib/ledger';
+import { activeAccounts } from '../../lib/ledger';
 import { displayDate } from '../../lib/dates';
 import { money } from '../../lib/money';
 import { Icon } from '../icons';
@@ -188,134 +187,6 @@ export function ImportSheet() {
 }
 
 /* ---------------- bring across v1 data ---------------- */
-export function LegacySheet() {
-  const [src, setSrc] = useState<{ data: LegacyData; from: string } | null>(() => {
-    const l = readLegacyLocal();
-    return l ? { data: l, from: 'this browser' } : null;
-  });
-  const [busy, setBusy] = useState(false);
-  const res: LegacyResult | null = src ? convertLegacy(src.data, db.value, nowIso()) : null;
-  const already = res ? res.db.transactions!.filter((t) => db.value.transactions.some((x) => x.id === t.id)).length : 0;
-
-  const fromFile = () => {
-    const inp = document.createElement('input');
-    inp.type = 'file';
-    inp.accept = '.json,application/json';
-    inp.onchange = async () => {
-      const f = inp.files?.[0];
-      if (!f) return;
-      try {
-        const o = JSON.parse(await f.text());
-        if (!looksLikeLegacy(o)) throw new Error();
-        setSrc({ data: o, from: f.name });
-      } catch {
-        toast('That file isn’t a backup from the old app');
-      }
-    };
-    inp.click();
-  };
-  const fromCloud = async () => {
-    setBusy(true);
-    try {
-      const c = await getClient();
-      if (!c || !session.value) {
-        toast('Sign in to cloud sync first');
-        return;
-      }
-      let tables: Record<string, unknown[]> | null = null;
-      const rpc = await c.rpc('mm_legacy_export');
-      if (!rpc.error && rpc.data) tables = Object.fromEntries(Object.entries(rpc.data as Record<string, unknown[] | null>).filter(([, v]) => Array.isArray(v))) as Record<string, unknown[]>;
-      if (!tables) tables = await fetchLegacyTables();
-      if (!tables) {
-        toast('No old cloud records found');
-        return;
-      }
-      setSrc({ data: legacyFromTables(tables as any), from: 'the old cloud tables' });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const apply = () => {
-    if (!res) return;
-    upsert('accounts', res.db.accounts!);
-    upsert('categories', res.db.categories!);
-    upsert('schedules', res.db.schedules!.filter((s) => !db.value.schedules.some((x) => x.id === s.id)));
-    upsert('transactions', res.db.transactions!.filter((t) => !db.value.transactions.some((x) => x.id === t.id)));
-    localStorage.setItem('mm_legacy_imported', nowIso());
-    toast(`Brought across ${res.db.transactions!.length - already} records`);
-    closeSheet();
-  };
-  const all = res ? totalsBetween(res.db.transactions as Txn[], '0000-01-01', '9999-12-31') : null;
-  return (
-    <Sheet
-      title="Bring across old records"
-      onClose={closeSheet}
-      footer={
-        res ? (
-          <button class="btn primary" onClick={apply} disabled={!res.db.transactions!.length || already === res.db.transactions!.length}>
-            {already === res.db.transactions!.length && already > 0 ? 'Already brought across' : 'Bring them across'}
-          </button>
-        ) : undefined
-      }
-    >
-      <div class="fields">
-        <p class="ink2" style={{ margin: 0, fontSize: 14 }}>
-          Copies everything from the previous version of the app. The old records themselves are never changed or deleted, and doing this twice won't create duplicates.
-        </p>
-        <div class="btn-row">
-          <button class="btn outline sm" onClick={fromFile}>
-            <Icon name="file" size={16} /> From a backup file
-          </button>
-          <button class="btn outline sm" onClick={fromCloud} disabled={busy}>
-            <Icon name="cloud" size={16} /> {busy ? 'Looking…' : 'From the old cloud'}
-          </button>
-        </div>
-        {!src && <div class="muted" style={{ fontSize: 13 }}>No old records were found in this browser. Use a backup file (Export data in the old app) or the old cloud tables.</div>}
-        {res && all && (
-          <div class="card" style={{ background: 'var(--surface-2)' }}>
-            <div class="label" style={{ marginBottom: 6 }}>
-              Found in {src!.from}
-            </div>
-            <div class="kv">
-              <span>Expenses</span>
-              <span>
-                {res.counts.expenses} · <span class="amt">{money(res.totals.expenses)}</span>
-              </span>
-            </div>
-            <div class="kv">
-              <span>Income</span>
-              <span>
-                {res.counts.incomes} · <span class="amt">{money(res.totals.incomes)}</span>
-              </span>
-            </div>
-            <div class="kv">
-              <span>Opening balances</span>
-              <span class="amt">{money(res.totals.opening)}</span>
-            </div>
-            <div class="kv">
-              <span>Recurring reminders</span>
-              <span>{res.counts.schedules} (imported paused for you to review)</span>
-            </div>
-            {res.counts.skipped > 0 && (
-              <div class="kv">
-                <span>Unreadable rows skipped</span>
-                <span class="warn">{res.counts.skipped}</span>
-              </div>
-            )}
-            {already > 0 && (
-              <div class="kv">
-                <span>Already brought across</span>
-                <span>{already}</span>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </Sheet>
-  );
-}
-
-/* ---------------- cloud ---------------- */
 export function CloudSheet() {
   const conf = getConf();
   const [url, setUrl] = useState(conf?.url ?? '');
@@ -425,7 +296,23 @@ export function CloudSheet() {
             <button class="btn primary" disabled={busy} onClick={() => run(syncNow)}>
               <Icon name="sync" size={18} /> Sync now
             </button>
-            <button class="btn soft" onClick={() => run(signOut)}>
+            <button
+              class="btn soft"
+              onClick={() =>
+                run(async () => {
+                  try {
+                    await signOut();
+                  } catch (e) {
+                    const m = e instanceof Error ? /^UNSYNCED:(\d+)/.exec(e.message) : null;
+                    if (!m) throw e;
+                    if (!confirm(`${m[1]} change(s) haven’t reached the cloud yet (are you offline?). Sign out anyway and lose them?`)) return;
+                    await signOut(true);
+                  }
+                  toast('Signed out — your data stays safe in the cloud');
+                  closeSheet();
+                })
+              }
+            >
               Sign out on this device
             </button>
           </>

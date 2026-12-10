@@ -3,11 +3,14 @@
  *  - push: rows changed on this device are upserted one by one (never delete-all / re-insert)
  *  - pull: rows changed in the cloud since the last pull (by server timestamp `synced_at`)
  *  - security: you must sign in; Row Level Security limits every row to its owner
+ *  - one source of truth: a device is "bound" to one login. When it first meets a login that already
+ *    has data (a second phone, a laptop, a reinstall), it adopts the cloud copy instead of uploading
+ *    its own setup — so nothing is ever created twice. Only the very first device uploads its data.
  */
 import { signal } from '@preact/signals';
 import type { SupabaseClient, Session } from '@supabase/supabase-js';
 import { TABLES, type BaseRow, type TableName } from '../lib/types';
-import { clearDirty, db, dirty, mergeRemote, onLocalChange, runAutomation, DEMO } from './store';
+import { clearDirty, db, dirty, markAllDirty, mergeRemote, onLocalChange, resetLocal, runAutomation, seed, DEMO } from './store';
 
 export type SyncState = 'off' | 'signed-out' | 'syncing' | 'synced' | 'offline' | 'error';
 export const syncState = signal<SyncState>('off');
@@ -17,6 +20,11 @@ export const session = signal<Session | null>(null);
 
 const CONF_KEY = 'mm_cloud';
 const PULL_KEY = 'mm_pull_marks';
+const BOUND_KEY = 'mm_bound_user';
+const SAFETY_KEY = 'mm_device_copy_before_signin';
+
+/** Shown once after this device switched to the cloud copy. */
+export const adoptedNotice = signal<string>('');
 
 export interface CloudConf {
   url: string;
@@ -112,6 +120,7 @@ async function doSync() {
   const userId = session.value.user.id;
   syncState.value = 'syncing';
   try {
+    await bindToUser(c, userId);
     // ---- push
     const keys = [...dirty.value];
     const byTable = new Map<TableName, string[]>();
@@ -168,6 +177,54 @@ async function doSync() {
   }
 }
 
+/** Does this login already hold someone's money setup? */
+async function cloudHasData(c: SupabaseClient): Promise<boolean> {
+  const s = await c.from('settings').select('id').eq('onboarded', true).eq('deleted', false).limit(1);
+  if (s.error) throw new Error(`settings: ${s.error.message}`);
+  if (s.data?.length) return true;
+  for (const t of ['accounts', 'schedules', 'transactions'] as const) {
+    const r = await c.from(t).select('id').eq('deleted', false).limit(1);
+    if (r.error) throw new Error(`${t}: ${r.error.message}`);
+    if (r.data?.length) return true;
+  }
+  return false;
+}
+
+/**
+ * Make sure this device's data belongs to the signed-in login before anything is uploaded.
+ *  - already bound to this login: nothing to do
+ *  - synced before (older app version) with this login: just remember the binding
+ *  - the login already has data: keep a private copy of what was on this device, then load the cloud copy
+ *  - the login is empty (first device): upload everything here
+ */
+async function bindToUser(c: SupabaseClient, userId: string) {
+  const bound = localStorage.getItem(BOUND_KEY);
+  if (bound === userId) return;
+  const syncedBefore = !bound && Object.keys(marks()).length > 0;
+  if (syncedBefore) {
+    localStorage.setItem(BOUND_KEY, userId);
+    return;
+  }
+  if (await cloudHasData(c)) {
+    const before = resetLocal();
+    const hadData = before.accounts.length + before.schedules.length + before.transactions.length > 0;
+    if (hadData) {
+      try {
+        localStorage.setItem(SAFETY_KEY, JSON.stringify({ at: new Date().toISOString(), data: before }));
+      } catch {
+        /* storage full: the cloud copy is the real one anyway */
+      }
+    }
+    localStorage.removeItem(PULL_KEY);
+    adoptedNotice.value = hadData
+      ? 'Signed in — your saved money plan has been loaded. The setup on this device wasn’t needed, so nothing was added twice.'
+      : 'Signed in — your money plan has been loaded.';
+  } else {
+    markAllDirty();
+  }
+  localStorage.setItem(BOUND_KEY, userId);
+}
+
 let timer: ReturnType<typeof setTimeout> | null = null;
 export function startAutoSync() {
   onLocalChange(() => {
@@ -205,25 +262,20 @@ export async function signUp(email: string, password: string) {
   return !!data.session;
 }
 
-export async function signOut() {
+/**
+ * Sign out: upload anything not yet saved, then remove the money data from this device
+ * (it stays safe in the cloud and comes back when you sign in). Refuses if changes couldn't be uploaded,
+ * unless `force` — then those unsaved changes are lost.
+ */
+export async function signOut(force = false) {
   const c = await getClient();
+  if (session.value) await syncNow();
+  if (!force && dirty.value.size > 0) throw new Error(`UNSYNCED:${dirty.value.size}`);
   await c?.auth.signOut();
   session.value = null;
+  resetLocal();
+  seed();
+  for (const k of [BOUND_KEY, PULL_KEY, 'mm_last_synced']) localStorage.removeItem(k);
+  lastSynced.value = null;
   syncState.value = 'signed-out';
-}
-
-/** Reads the previous version's cloud tables (read-only) for the one-time import. */
-export async function fetchLegacyTables(): Promise<Record<string, unknown[]> | null> {
-  const c = await getClient();
-  if (!c) return null;
-  const out: Record<string, unknown[]> = {};
-  for (const t of ['banks', 'expense_categories', 'income_categories', 'expenses', 'income', 'recurring_expenses']) {
-    const { data, error } = await c.from(t).select('*');
-    if (error) {
-      if (t === 'banks') return null; // no old tables (or no access)
-      continue;
-    }
-    out[t] = data ?? [];
-  }
-  return out;
 }

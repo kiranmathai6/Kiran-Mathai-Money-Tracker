@@ -30,7 +30,7 @@ Written for the owner (no coding needed) and for future developer sessions.
 1. Review the preview; approve.
 2. GitHub → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 3. Merge the development branch into `main` (pull request → Merge). The *Deploy* workflow publishes the site.
-4. The old version stays reachable at `…/legacy/`.
+4. (The old version was removed after the fresh start — there is no `/legacy/` page.)
 
 ## C. Daily automation — how to check
 - In the app, scheduled items appear on their date; varying ones show under **Activity → To confirm**.
@@ -61,13 +61,22 @@ The owner chose to start fresh **without migrating or backing up** the old app's
 2. Only after the owner's explicit final confirmation, run `supabase/one-off/fresh-start-2-delete.sql`: it empties the
    six old (v1) tables, keeps their structure, and locks them (no access with the public key). New-app tables,
    logins and security settings are untouched. Irreversible.
-3. Record the date in docs/TRANSFORMATION_PLAN.md (no figures). The `/legacy/` copy of the old app then has nothing to show.
+3. Record the date in docs/TRANSFORMATION_PLAN.md (no figures). The `/legacy/` page was later removed entirely.
 
 ## H. Phone reminders — how they work
 `.github/workflows/reminders.yml` runs each morning (~9am Adelaide summer / ~8am winter). It calls the database
 function `mm_reminders()` (not callable by the app or the public) and sends Web Push messages: "Payday — enter your
 pay" when a varying-pay entry is waiting, and "Due tomorrow" for scheduled payments. Expired phones are removed
 automatically. The app icon also shows a badge with the number of things waiting.
+
+## I. Using the app on several devices
+- Set up **once**, on the first device. On every other phone or computer: open the app → **Sign in to my account**.
+  Your data loads from the cloud; the setup screens are skipped.
+- If a device was set up before signing in, signing in replaces that device's setup with the cloud copy (nothing is
+  added twice; a private copy of what was on the device is kept on that device only).
+- **Sign out** uploads anything pending, then removes your money data from that device.
+- Checking for duplicates in Supabase (SQL Editor):
+  `select tag, name, count(*) from schedules where not deleted group by 1,2 having count(*) > 1;` (should return nothing).
 
 ## F. For developers
 - Never edit an applied migration's meaning — add a new file. Run `npm run test:sql` (needs local PostgreSQL).

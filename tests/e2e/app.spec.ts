@@ -53,37 +53,6 @@ test('first-run setup → safe to spend, schedules, add an expense', async ({ pa
   await expect(page.locator('.lrow', { hasText: 'Rent' })).toBeVisible();
 });
 
-test('previous-version records are brought across without loss', async ({ page }) => {
-  await page.goto('./');
-  await page.evaluate(() => {
-    localStorage.setItem(
-      'mathai_v2',
-      JSON.stringify({
-        banks: [{ name: 'Commonwealth Bank', opening: 1000 }],
-        expenses: [{ id: 1, date: '2026-05-01', amount: 100.1, bank: 'Commonwealth Bank', category: 'Rent', desc: '' }],
-        incomes: [{ id: 2, date: '2026-05-02', amount: 500, type: 'Salary', bank: 'Commonwealth Bank' }],
-        expenseCategories: ['Rent'],
-        incomeCategories: ['Salary'],
-        recurring: [],
-        recurringIncome: [],
-      }),
-    );
-  });
-  await page.reload();
-  await expect(page.getByText('2 records')).toBeVisible();
-  await page.getByRole('button', { name: /Bring them across/ }).click();
-  await page.getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('button', { name: /don't pay rent/ }).click();
-  await page.getByRole('button', { name: 'No loan / skip' }).click();
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
-  await page.getByRole('button', { name: 'Open my dashboard' }).click();
-  // 1000 + 500 - 100.10
-  await expect(page.locator('.hero-pill').first()).toContainText('$1,399.90');
-  // old data untouched
-  const old = await page.evaluate(() => localStorage.getItem('mathai_v2'));
-  expect(old).toContain('"amount":100.1');
-});
-
 test('every screen renders with sample data', async ({ page }) => {
   for (const hash of ['#/home', '#/activity', '#/plan?tab=calendar', '#/plan?tab=money', '#/plan?tab=schedules', '#/plan?tab=budgets', '#/plan?tab=goals', '#/plan?tab=loans', '#/insights', '#/insights?tab=forecast', '#/more']) {
     await page.goto('./?demo' + hash);

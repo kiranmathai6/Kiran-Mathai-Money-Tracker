@@ -3,13 +3,14 @@ import { db, nowIso, today, uid, upsert, updateSettings, runAutomation } from '.
 import { addDays, displayDate, weekday, WEEKDAYS_SHORT, isValidISODate } from '../lib/dates';
 import { money, toCents } from '../lib/money';
 import { newAccount } from '../lib/defaults';
-import { convertLegacy, readLegacyLocal } from '../lib/legacy';
+import { getConf, session } from '../store/sync';
 import { safeToSpend } from '../lib/planner';
 import { accountBalance } from '../lib/ledger';
 import { Icon } from './icons';
 import { Field, MoneyInput, Seg, toast, ToggleRow } from './components';
 import { openSheet } from './state';
 import { newSchedule, saveFixedLoan, setupJoint } from './actions';
+import type { Schedule } from '../lib/types';
 
 function nextWeekday(from: string, wd: number) {
   return addDays(from, (wd - weekday(from) + 7) % 7);
@@ -17,7 +18,8 @@ function nextWeekday(from: string, wd: number) {
 
 export function Onboarding() {
   const t = today.value;
-  const legacy = readLegacyLocal();
+  const cloud = !!getConf();
+  const signedIn = !!session.value;
   const [step, setStep] = useState(0);
   const [accName, setAccName] = useState('Everyday account');
   const [accBal, setAccBal] = useState('');
@@ -39,19 +41,11 @@ export function Onboarding() {
   const [jointDay, setJointDay] = useState(weekday(t));
   const [jointNext, setJointNext] = useState(t);
 
-  const importLegacy = () => {
-    if (!legacy) return;
-    const r = convertLegacy(legacy, db.value, nowIso());
-    upsert('accounts', r.db.accounts!);
-    upsert('categories', r.db.categories!);
-    upsert('schedules', r.db.schedules!);
-    upsert('transactions', r.db.transactions!);
-    localStorage.setItem('mm_legacy_imported', nowIso());
-    toast(`Brought across ${r.db.transactions!.length} records`);
-    setStep(2);
-  };
-
-  const accountId = () => db.value.accounts.find((a) => !a.deleted)?.id;
+  const accountId = () => db.value.accounts.find((a) => !a.deleted && !a.joint)?.id;
+  // Setup never adds a second copy: if a commitment already exists (setup run again), it is updated instead.
+  const liveSched = (f: (s: Schedule) => boolean) => db.value.schedules.find((s) => !s.deleted && f(s));
+  const saveSched = (existing: Schedule | undefined, fields: Partial<Schedule>) =>
+    upsert('schedules', existing ? { ...existing, ...fields, id: existing.id, generate_from: existing.generate_from } : newSchedule(fields));
 
   const saveAccount = () => {
     const bal = toCents(accBal || '0');
@@ -69,8 +63,10 @@ export function Onboarding() {
   const savePay = () => {
     const c = payVaries ? 0 : toCents(payAmt);
     if (!payVaries && !(c > 0)) return toast('Enter your pay');
-    const s = newSchedule({ name: 'Salary', kind: 'income', tag: 'salary', amount_cents: c, amount_varies: payVaries, auto_confirm: !payVaries, account_id: accountId() ?? '', category_id: salaryCat(), freq: 'weekly', interval: Number(payFreq), anchor_date: payDate, is_payday: true, set_aside: false, generate_from: t });
-    upsert('schedules', s);
+    saveSched(
+      liveSched((s) => s.is_payday || s.tag === 'salary'),
+      { name: 'Salary', kind: 'income', tag: 'salary', amount_cents: c, amount_varies: payVaries, auto_confirm: !payVaries, account_id: accountId() ?? '', category_id: salaryCat(), freq: 'weekly', interval: Number(payFreq), anchor_date: payDate, is_payday: true, set_aside: false, generate_from: t },
+    );
     updateSettings({ week_start: weekday(payDate) });
     setStep(3);
   };
@@ -79,8 +75,10 @@ export function Onboarding() {
     if (!skip) {
       const c = toCents(rentAmt);
       if (!(c > 0)) return toast('Enter your rent, or skip');
-      const s = newSchedule({ name: 'Rent', kind: 'expense', tag: 'rent', amount_cents: c, auto_confirm: true, account_id: accountId() ?? '', category_id: rentCat(), freq: rentFreq === 'monthly' ? 'monthly' : 'weekly', interval: rentFreq === 'fortnightly' ? 2 : 1, anchor_date: rentDate, generate_from: t });
-      upsert('schedules', s);
+      saveSched(
+        liveSched((s) => s.tag === 'rent'),
+        { name: 'Rent', kind: 'expense', tag: 'rent', amount_cents: c, auto_confirm: true, account_id: accountId() ?? '', category_id: rentCat(), freq: rentFreq === 'monthly' ? 'monthly' : 'weekly', interval: rentFreq === 'fortnightly' ? 2 : 1, anchor_date: rentDate, generate_from: t },
+      );
       if (rentFreq === 'fortnightly') updateSettings({ fortnight_anchor: rentDate });
     }
     runAutomation();
@@ -92,8 +90,10 @@ export function Onboarding() {
       const tc = toCents(loanTotal);
       const rc = toCents(loanReg);
       if (!(tc > 0) || !(rc > 0)) return toast('Enter the total and the repayment, or skip');
+      const name = loanName.trim() || 'Loan';
+      const same = db.value.loans.find((l) => !l.deleted && !l.archived && l.mode === 'fixed' && l.name.trim().toLowerCase() === name.toLowerCase());
       saveFixedLoan({
-        loan: { id: uid(), name: loanName.trim() || 'Loan', mode: 'fixed', total_cents: tc, prior_paid_cents: toCents(loanPrior || '0') || 0, prior_paid_date: isValidISODate(loanPriorDate) ? loanPriorDate : null, balance_cents: 0, balance_date: t, annual_rate: 0, repayment_cents: rc, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: nowIso(), deleted: false },
+        loan: { ...(same ?? {}), id: same?.id ?? uid(), name, mode: 'fixed', total_cents: tc, prior_paid_cents: toCents(loanPrior || '0') || 0, prior_paid_date: isValidISODate(loanPriorDate) ? loanPriorDate : null, balance_cents: 0, balance_date: t, annual_rate: 0, repayment_cents: rc, repayment_freq: 'monthly', schedule_id: same?.schedule_id ?? null, archived: false, updated_at: nowIso(), deleted: false },
         regular: rc,
         freq: 'monthly',
         nextDate: loanNext,
@@ -107,7 +107,10 @@ export function Onboarding() {
     if (!skip) {
       const c = toCents(jointAmt);
       if (!(c > 0)) return toast('Enter your contribution, or skip');
-      setupJoint({ name: 'Joint savings', amount: c, freq: 'weekly', nextDate: jointNext, fromAccountId: accountId() ?? '', startingBalance: 0 });
+      const jointAcc = db.value.accounts.find((a) => !a.deleted && a.joint);
+      const jointSched = jointAcc && liveSched((s) => s.kind === 'transfer' && s.to_account_id === jointAcc.id);
+      if (jointAcc && jointSched) upsert('schedules', { ...jointSched, amount_cents: c, freq: 'weekly', interval: 1, anchor_date: jointNext });
+      else setupJoint({ name: 'Joint savings', amount: c, freq: 'weekly', nextDate: jointNext, fromAccountId: accountId() ?? '', startingBalance: 0 });
     }
     runAutomation();
     setStep(6);
@@ -150,26 +153,30 @@ export function Onboarding() {
             ))}
           </div>
           <div style={{ marginTop: 'auto' }} class="stack">
-            {legacy ? (
+            {cloud && !signedIn ? (
               <>
-                <div class="banner">
-                  <Icon name="undo" size={18} />
-                  <div class="grow">
-                    We found <b>{(legacy.expenses?.length ?? 0) + (legacy.incomes?.length ?? 0)} records</b> from the previous version on this device.
-                  </div>
-                </div>
-                <button class="btn primary block" onClick={importLegacy}>
-                  Bring them across & continue
+                <button class="btn primary block" onClick={() => openSheet({ type: 'cloud' })}>
+                  <Icon name="cloud" size={18} /> Sign in to my account
+                </button>
+                <p class="note" style={{ textAlign: 'center', margin: '2px 0' }}>
+                  Already set up on another phone or computer? Sign in and everything appears here — nothing is set up twice.
+                </p>
+                <button class="btn soft block" onClick={() => setStep(1)}>
+                  I’m new — set up from scratch
                 </button>
               </>
             ) : (
-              <button class="btn primary block" onClick={() => setStep(1)}>
-                Get started
-              </button>
+              <>
+                <button class="btn primary block" onClick={() => setStep(1)}>
+                  Get started
+                </button>
+                {!signedIn && (
+                  <button class="btn soft block" onClick={() => openSheet({ type: 'cloud' })}>
+                    <Icon name="cloud" size={18} /> I already use cloud sync — sign in
+                  </button>
+                )}
+              </>
             )}
-            <button class="btn soft block" onClick={() => openSheet({ type: 'cloud' })}>
-              <Icon name="cloud" size={18} /> I already use cloud sync — sign in
-            </button>
           </div>
         </div>
       )}

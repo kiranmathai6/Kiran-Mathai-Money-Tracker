@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { parseBankDate, parseStatement, planImport } from '../../src/lib/csv';
-import { convertLegacy } from '../../src/lib/legacy';
 import { suggestCategory } from '../../src/lib/categorise';
 import { acc, makeDB, sched, txn, NOW } from './helpers';
 import type { Category } from '../../src/lib/types';
@@ -59,35 +58,5 @@ describe('import matching', () => {
   });
   it('learned rules beat the built-in dictionary', () => {
     expect(suggestCategory('WOOLWORTHS METRO', 'expense', [{ id: 'r', pattern: 'woolworths metro', category_id: 'x', updated_at: '', deleted: false }], [...cats, cat('x', 'Lunch')])).toBe('x');
-  });
-});
-
-describe('v1 import', () => {
-  const v1 = {
-    banks: [{ name: 'Commonwealth Bank', opening: 1200.5 }],
-    expenseCategories: ['Rent', 'Dining Out'],
-    incomeCategories: ['Salary'],
-    expenses: [
-      { id: 1, date: '2026-05-01', amount: 450, bank: 'Commonwealth Bank', category: 'Rent', desc: 'May' },
-      { id: 2, date: '2026-05-02', amount: '12.30', bank: 'Commonwealth Bank', category: 'Dining Out' },
-    ],
-    incomes: [{ id: 3, date: '2026-05-05', amount: 1500, type: 'Salary', bank: 'Commonwealth Bank' }],
-    recurring: [{ id: 'r1', name: 'Rent', amount: 450, category: 'Rent', bank: 'Commonwealth Bank', dayOfMonth: 29 }],
-  };
-  it('keeps every record and every cent', () => {
-    const r = convertLegacy(v1, makeDB(), NOW);
-    expect(r.db.transactions).toHaveLength(3);
-    expect(r.totals).toEqual({ expenses: 46230, incomes: 150000, opening: 120050 });
-    expect(r.db.accounts![0].opening_cents).toBe(120050);
-    expect(r.db.schedules![0]).toMatchObject({ paused: true, freq: 'monthly', month_day: 29 });
-  });
-  it('is repeatable without duplicates (deterministic ids)', () => {
-    const a = convertLegacy(v1, makeDB(), NOW);
-    const b = convertLegacy(v1, makeDB(), NOW);
-    expect(a.db.transactions!.map((t) => t.id)).toEqual(b.db.transactions!.map((t) => t.id));
-  });
-  it('re-uses categories that already exist', () => {
-    const r = convertLegacy(v1, makeDB({ categories: [cat('mine', 'Rent')] }), NOW);
-    expect(r.db.transactions![0].category_id).toBe('mine');
   });
 });

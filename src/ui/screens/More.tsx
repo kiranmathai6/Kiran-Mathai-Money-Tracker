@@ -68,8 +68,7 @@ export function More() {
           const n = importBackup(text);
           toast(`Restored — ${n} records updated`);
         } else {
-          openSheet({ type: 'legacy' });
-          toast('That looks like a backup from the old app — use “Bring across my old records”.');
+          toast('That isn’t a Mathai Money backup');
         }
       } catch (e) {
         toast('Could not read that file');
@@ -109,7 +108,6 @@ export function More() {
       <section class="card flush">
         <MenuRow icon="cloud" title="Cloud sync & sign in" sub={syncSub} onClick={() => openSheet({ type: 'cloud' })} color={s === 'synced' ? 'var(--in)' : s === 'error' ? 'var(--out)' : 'var(--accent)'} />
         <MenuRow icon="upload" title="Import bank statement" sub="CSV from CommBank or any bank — no duplicates" onClick={() => openSheet({ type: 'import' })} />
-        <MenuRow icon="undo" title="Bring across my old records" sub="From the previous version of this app" onClick={() => openSheet({ type: 'legacy' })} />
         <MenuRow
           icon="download"
           title="Download a backup"
@@ -158,10 +156,6 @@ export function More() {
       </section>
       <div class="muted" style={{ textAlign: 'center', fontSize: 12, margin: '22px 0 8px' }}>
         Mathai Money v2 · Australian dollars · Adelaide time
-        <br />
-        <a href="./legacy/" style={{ fontSize: 12 }}>
-          Open the previous version
-        </a>
       </div>
     </div>
   );
