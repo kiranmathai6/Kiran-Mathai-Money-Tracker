@@ -271,7 +271,7 @@ export function CloudSheet() {
               </div>
               <div class="kv">
                 <span>Status</span>
-                <span class={s === 'synced' ? 'in' : s === 'error' ? 'out' : ''}>{{ off: 'Off', 'signed-out': 'Signed out', mfa: 'Waiting for your code', syncing: 'Syncing…', synced: 'Up to date', offline: 'Offline', error: 'Problem' }[s]}</span>
+                <span class={s === 'synced' ? 'in' : s === 'error' ? 'out' : ''}>{{ off: 'Off', 'signed-out': 'Signed out', syncing: 'Syncing…', synced: 'Up to date', offline: 'Offline', error: 'Problem' }[s]}</span>
               </div>
               {lastSynced.value && (
                 <div class="kv">

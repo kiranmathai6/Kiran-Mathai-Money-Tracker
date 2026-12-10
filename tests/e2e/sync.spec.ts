@@ -3,7 +3,7 @@
  * Uses a local stand-in for Supabase (tests/e2e/fake-supabase.ts) — no real data involved.
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { FakeSupabase, totp } from './fake-supabase';
+import { FakeSupabase } from './fake-supabase';
 
 const PORT = 54400;
 const cloud = new FakeSupabase();
@@ -51,16 +51,6 @@ async function openCloud(page: Page) {
     await page.goto('./#/more');
     await page.getByText('Cloud sync & sign in').click();
   }
-}
-
-/** The 6-digit step after the password: first time ever = set up the authenticator; after that = type its code. */
-async function passCode(page: Page) {
-  const setupKey = page.locator('.setup-key');
-  const askCode = page.getByRole('heading', { name: 'Enter your code' });
-  await expect(setupKey.or(askCode)).toBeVisible();
-  const secret = (await setupKey.isVisible()) ? (await setupKey.innerText()).trim() : cloud.secretOf(EMAIL)!;
-  await page.getByLabel('6-digit code').fill(totp(secret));
-  await expect(page.getByLabel('6-digit code')).toHaveCount(0);
 }
 
 async function signIn(page: Page, create = false) {

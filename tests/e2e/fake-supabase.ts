@@ -25,15 +25,12 @@ export class FakeSupabase {
   private clock = Date.parse('2026-01-01T00:00:00Z');
   private server?: http.Server;
   offline = false;
-  /** like a project with two-step sign-in switched off in its settings */
-  mfaDisabled = false;
 
   reset() {
     this.users.clear();
     this.refresh.clear();
     for (const t of TABLES) this.tables.set(t, new Map());
     this.offline = false;
-    this.mfaDisabled = false;
   }
 
   rows(table: string, live = true) {
@@ -66,7 +63,7 @@ export class FakeSupabase {
     const refresh_token = 'r-' + crypto.randomUUID();
     this.refresh.set(refresh_token, u.id);
     return {
-      access_token: this.token(u.id, aal),
+      access_token: this.token(u.id),
       token_type: 'bearer',
       expires_in: 10 * 365 * 86400,
       expires_at: now + 10 * 365 * 86400,
@@ -127,40 +124,6 @@ export class FakeSupabase {
       return a ? json(200, this.publicUser(a.user)) : json(401, { msg: 'not signed in' });
     }
     if (url.pathname === '/auth/v1/logout') return res.writeHead(204).end();
-    const f = /^\/auth\/v1\/factors(?:\/([^/]+))?(?:\/(challenge|verify))?$/.exec(url.pathname);
-    if (f) {
-      const a = this.auth(req);
-      if (!a) return json(401, { msg: 'not signed in' });
-      const { user, aal } = a;
-      const [, id, action] = f;
-      if (!id && req.method === 'POST') {
-        if (this.mfaDisabled) return json(422, { code: 'mfa_totp_enroll_not_enabled', msg: 'MFA enroll is disabled for TOTP' });
-        if (user.factors.some((x) => x.status === 'verified') && aal !== 'aal2') return json(403, { code: 'insufficient_aal', msg: 'AAL2 required to enroll a new factor' });
-        if (user.factors.some((x) => x.friendly_name === body.friendly_name)) return json(422, { code: 'mfa_factor_name_conflict', msg: 'A factor with that name already exists' });
-        const now = new Date().toISOString();
-        const factor: Factor = { id: crypto.randomUUID(), factor_type: 'totp', status: 'unverified', friendly_name: body.friendly_name, secret: b32encode(crypto.randomBytes(20)), created_at: now, updated_at: now };
-        user.factors.push(factor);
-        const uri = `otpauth://totp/${encodeURIComponent(body.issuer)}:${encodeURIComponent(user.email)}?secret=${factor.secret}&issuer=${encodeURIComponent(body.issuer)}`;
-        const qr = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="#000"/></svg>';
-        return json(200, { id: factor.id, type: 'totp', friendly_name: factor.friendly_name, totp: { qr_code: qr, secret: factor.secret, uri } });
-      }
-      const factor = user.factors.find((x) => x.id === id);
-      if (!factor) return json(404, { code: 'mfa_factor_not_found', msg: 'Factor not found' });
-      if (!action && req.method === 'DELETE') {
-        if (factor.status === 'verified' && aal !== 'aal2') return json(403, { code: 'insufficient_aal', msg: 'AAL2 required' });
-        user.factors = user.factors.filter((x) => x !== factor);
-        return json(200, { id: factor.id });
-      }
-      if (action === 'challenge') return json(200, { id: crypto.randomUUID(), type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 });
-      if (action === 'verify') {
-        const ok = [-1, 0, 1].some((o) => totp(factor.secret, Date.now(), o) === String(body.code));
-        if (!ok) return json(422, { code: 'mfa_verification_failed', msg: 'Invalid TOTP code entered' });
-        factor.status = 'verified';
-        factor.updated_at = new Date().toISOString();
-        return json(200, this.session(user, 'aal2'));
-      }
-      return json(405, { msg: 'method not allowed' });
-    }
 
     // ---- REST (row level security: only your own rows)
     const m = /^\/rest\/v1\/(\w+)$/.exec(url.pathname);
@@ -169,9 +132,8 @@ export class FakeSupabase {
     if (!a) return json(401, { message: 'permission denied' });
     const user = a.user;
     const table = this.tables.get(m[1])!;
-    if (req.method === 'POST') this.writes.push({ table: m[1], aal: a.aal });
     if (req.method === 'GET') {
-      let rows = [...table.values()].filter((r) => mfaOk && r.user_id === user.id);
+      let rows = [...table.values()].filter((r) => r.user_id === user.id);
       let order = '';
       let limit = Infinity;
       for (const [k, v] of url.searchParams) {
