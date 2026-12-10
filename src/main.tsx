@@ -5,6 +5,7 @@ import { loadLocal, seed, runAutomation, today, replaceAll, purgeLocalOldRecords
 import { purgeOldRecords } from './lib/purge';
 import { buildDemo } from './lib/demo';
 import { startAutoSync, syncNow, getConf } from './store/sync';
+import { startLockWatch } from './store/lock';
 import { todayAdelaide } from './lib/dates';
 
 // The previous app's copy of the old records (fresh start chosen): remove it from this device for good.
@@ -32,6 +33,7 @@ setInterval(() => {
 }, 60_000);
 
 if (!DEMO) {
+  startLockWatch();
   startAutoSync();
   if (getConf()) void syncNow();
 }
