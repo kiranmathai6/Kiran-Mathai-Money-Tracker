@@ -143,7 +143,7 @@ export function SafeHero() {
       </div>
       {h === 'week' && pay && s.nextPayday && (
         <div class="hero-ring" style={{ top: 62 }}>
-          <Ring pct={(elapsed / cycleDays) * 100} color="#7CF5C8">
+          <Ring pct={(elapsed / cycleDays) * 100} color="var(--hero-ring)" track="var(--hero-ring-track)">
             <div style={{ textAlign: 'center', lineHeight: 1.05 }}>
               <b style={{ fontSize: 22, fontWeight: 800, display: 'block' }}>{s.daysToPayday}</b>
               <span style={{ fontSize: 9.5, fontWeight: 750, opacity: 0.75, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.daysToPayday === 1 ? 'day to pay' : 'days to pay'}</span>

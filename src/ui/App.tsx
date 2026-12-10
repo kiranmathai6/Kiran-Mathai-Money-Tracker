@@ -32,7 +32,7 @@ function useTheme() {
     const apply = () => {
       const dark = pref === 'dark' || (pref === 'system' && mq.matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#070b14' : '#f2f4f8');
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#070b14' : '#f7f5fb');
     };
     apply();
     mq.addEventListener('change', apply);
