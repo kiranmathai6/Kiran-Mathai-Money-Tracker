@@ -10,7 +10,9 @@ import { generateDue } from '../lib/schedule';
 import { emptyDB, TABLES, type BaseRow, type DB, type Settings, type TableName } from '../lib/types';
 
 /** Demo mode (?demo in the address) uses separate storage and never touches real data. */
-export const DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
+export const DEMO =
+  import.meta.env.VITE_DEMO_ONLY === '1' ||
+  (typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo'));
 const DB_KEY = DEMO ? 'mm_demo_db' : 'mm_db_v2';
 const DIRTY_KEY = DEMO ? 'mm_demo_dirty' : 'mm_dirty_v2';
 
