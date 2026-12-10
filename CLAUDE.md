@@ -35,10 +35,15 @@ Open `http://localhost:5173/?demo` for the app with fictional sample data (separ
   `planner` (safe-to-spend + horizons, forecast, pay history, budgets, goals, loans), `coach` (weekly money plan, learned
   budgets, savings suggestion, emergency fund, joint savings), `loans` (fixed-total loan tracker + repayment caps),
   `insights`, `periods`, `ledger`, `csv` (bank import),
-  `categorise`, `legacy` (v1 import), `demo`.
+  `categorise`, `demo`.
 - `src/store/store.ts` — whole DB in a signal, persisted to localStorage, `dirty` set for sync, `runAutomation()`.
 - `src/store/push.ts` — Web Push subscribe/unsubscribe, app badge. Sending: `.github/workflows/reminders.yml` + `scripts/send-reminders.mjs`.
 - `src/store/sync.ts` — Supabase: per-row upsert of dirty rows; pull by server `synced_at`; newer `updated_at` wins.
+  **Supabase is the single source of truth.** A device is bound to one login (`mm_bound_user`): when it signs in to a
+  login that already has data it discards its own local setup (a safety copy stays on the device) and loads the cloud;
+  only the first device ever uploads its setup. Sign-out uploads pending changes, then clears the device. Setup
+  (onboarding) updates existing commitments instead of adding new ones; built-in categories have fixed ids
+  (`cat-<kind>-<name>`). Tested with two devices against a stand-in Supabase: `tests/e2e/sync.spec.ts`.
 - `src/ui/` — `App.tsx` (shell, routing via hash `#/tab?params`), `screens/*`, `sheets/*` (bottom-sheet forms), `actions.ts`.
 - `supabase/migrations/` — schema + RLS, automation (`mm_occurrences`, `mm_generate_due`, `mm_health`,
   `mm_legacy_export`), pg_cron hourly job.
@@ -62,7 +67,8 @@ Skipped/deleted occurrences stay as rows (`status = 'skipped'`) so they're never
   `health.yml` daily (DB reachable + automation ran recently; keeps free project awake);
   `backup.yml` weekly encrypted `pg_dump` (needs secrets).
 - Repository **Variables** (not secrets): `SUPABASE_URL`, `SUPABASE_ANON_KEY`. **Secrets**: `SUPABASE_DB_URL`, `BACKUP_PASSPHRASE`.
-- The previous app is kept at `public/legacy/index.html` (served at `/legacy/`) as a fallback.
+- The previous app (`/legacy/`) and the old-records import were removed after the owner's fresh start; the new app also
+  deletes the old app's leftover browser data on each device.
 
 ## Owner's setup (lives only in the app/database — never in the repo)
 Weekly pay that varies (entered on payday, never estimated), fortnightly rent, a fixed-total family loan with monthly

@@ -135,6 +135,27 @@ export function mergeRemote(table: TableName, rows: BaseRow[]) {
   persist();
 }
 
+/**
+ * Forget everything on this device (used when signing in to a login that already has data,
+ * and when signing out). The cloud copy is untouched. Returns what was here, for a safety copy.
+ */
+export function resetLocal(): DB {
+  const before = db.value;
+  db.value = emptyDB();
+  dirty.value = new Set();
+  persist();
+  changeListeners.forEach((f) => f());
+  return before;
+}
+
+/** Mark every row on this device for upload (first device on a new login). */
+export function markAllDirty() {
+  const d = new Set(dirty.value);
+  for (const t of TABLES) for (const r of db.value[t] as BaseRow[]) d.add(`${t}:${r.id}`);
+  dirty.value = d;
+  persist();
+}
+
 export function clearDirty(keys: string[]) {
   const d = new Set(dirty.value);
   keys.forEach((k) => d.delete(k));

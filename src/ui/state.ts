@@ -27,7 +27,6 @@ export type SheetState =
   | { type: 'goal-add'; goal: Goal }
   | { type: 'loan'; loan?: Loan }
   | { type: 'import' }
-  | { type: 'legacy' }
   | { type: 'cloud' }
   | { type: 'settings' }
   | { type: 'day'; date: string }

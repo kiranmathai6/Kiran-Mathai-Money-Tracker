@@ -6,6 +6,9 @@ import { buildDemo } from './lib/demo';
 import { startAutoSync, syncNow, getConf } from './store/sync';
 import { todayAdelaide } from './lib/dates';
 
+// The previous app's copy of the old records (fresh start chosen): remove it from this device for good.
+for (const k of ['mathai_v2', 'mathai_supabase_conn', 'mathai_cat_names_v2_migrated', 'mathai_cat_names_v3_migrated', 'mathai_salary_only_migrated', 'mm_legacy_imported']) localStorage.removeItem(k);
+
 if (DEMO) replaceAll(buildDemo(todayAdelaide()));
 else if (!loadLocal()) seed();
 // Create anything that has come due since the app was last open (catch-up).

@@ -2,7 +2,8 @@ import { useEffect } from 'preact/hooks';
 import { DeletedSheet } from './sheets/DeletedSheet';
 import { settings, DEMO, db, today } from '../store/store';
 import { Icon } from './icons';
-import { Toast } from './components';
+import { Toast, toast } from './components';
+import { adoptedNotice } from '../store/sync';
 import { route, sheet, openSheet, type Tab } from './state';
 import { setBadge } from '../store/push';
 import { Home } from './screens/Home';
@@ -14,7 +15,7 @@ import { Onboarding } from './Onboarding';
 import { TxnSheet } from './sheets/TxnSheet';
 import { ScheduleSheet } from './sheets/ScheduleSheet';
 import { AccountSheet, BudgetSheet, CategorySheet, GoalAddSheet, GoalSheet, HelpSheet, LoanSheet, ReconcileSheet, SettingsSheet } from './sheets/Forms';
-import { CloudSheet, ImportSheet, LegacySheet } from './sheets/DataSheets';
+import { CloudSheet, ImportSheet } from './sheets/DataSheets';
 import { ExtraRepaymentSheet, FixedLoanSheet, JointSetupSheet, PaySheet } from './sheets/MoneySheets';
 
 const NAV: { tab: Tab; label: string; icon: string }[] = [
@@ -76,8 +77,6 @@ function Sheets() {
       return <DeletedSheet />;
     case 'import':
       return <ImportSheet />;
-    case 'legacy':
-      return <LegacySheet />;
     case 'cloud':
       return <CloudSheet />;
     case 'settings':
@@ -98,6 +97,13 @@ export function App() {
   }, [st.hide_amounts]);
   // app icon badge: pay to enter + automatic entries to confirm
   const waiting = db.value.transactions.filter((x) => !x.deleted && x.status === 'pending' && x.date <= today.value).length;
+  const adopted = adoptedNotice.value;
+  useEffect(() => {
+    if (adopted) {
+      toast(adopted);
+      adoptedNotice.value = '';
+    }
+  }, [adopted]);
   useEffect(() => setBadge(waiting), [waiting]);
   useEffect(() => {
     // home-screen shortcut "Add transaction"

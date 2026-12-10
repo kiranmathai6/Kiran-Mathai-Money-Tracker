@@ -49,9 +49,12 @@ export function styleFor(name: string, kind: CategoryKind, i = 0): { icon: strin
   return { icon: g ? g[1] : kind === 'income' ? 'plus' : 'tag', color: PALETTE[i % PALETTE.length] };
 }
 
-export function defaultCategories(now: string, makeId: () => string): Category[] {
+/** Stable id for a built-in category, the same on every device, so two devices can never create two "Groceries". */
+export const defaultCategoryId = (kind: CategoryKind, name: string) => `cat-${kind}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+
+export function defaultCategories(now: string, _makeId?: () => string): Category[] {
   const mk = (kind: CategoryKind) => ([name, icon, color]: [string, string, string], sort: number): Category => ({
-    id: makeId(),
+    id: defaultCategoryId(kind, name),
     name,
     kind,
     icon,
