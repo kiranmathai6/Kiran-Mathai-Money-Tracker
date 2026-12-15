@@ -231,11 +231,11 @@ test('Splitwise both ways: I paid, a friend paid, settle up', async ({ page }) =
   await expect(page.locator('.split-summary')).toContainText("You'll owe Priya $30.00");
   await page.getByRole('button', { name: 'Save split' }).click();
   await expect(card).toContainText("You're owed $15.00");
-  await expect(card).toContainText('Owed to you $45.00 · you owe $30.00');
+  await expect(card).toContainText('Owed to you$45.00You owe$30.00');
   await expect(pill).toContainText('$1,010.00'); // nothing left the bank
 
-  // Sam pays me back in full (tap Sam → amount is filled in)
-  await card.getByRole('button', { name: /^Sam: owes you \$45\.00/ }).click();
+  // Sam pays me back in full (the biggest balance is picked and filled in)
+  await card.getByRole('button', { name: 'Settle up', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'They paid me', selected: true })).toBeVisible();
   await expect(page.locator('#settle-amount')).toHaveValue('45.00');
   await expect(page.locator('.split-summary')).toContainText('All settled with Sam');

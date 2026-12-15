@@ -452,12 +452,10 @@ html, body { overflow-x: hidden; }
 .split-link { font-size: 15px; }
 .split-card .label { font-size: 14px; }
 .split-card .card-h .link { font-size: 15px; }
-/* Home's Splitwise box: same text sizes as the other Home cards (e.g. Last pay week) */
+/* Home's Splitwise box: compact, same sizes as Last pay week */
 .split-home .card-h h2 { font-size: 16px; }
 .split-home .card-h .link { font-size: 13px; }
-.split-home .split-net { font-size: 17px; }
-.split-home .split-sub { font-size: 13px; font-weight: 550; }
-.split-home .lrow .t1 { font-size: 15px; }
-.split-home .lrow .t2 { font-size: 12.5px; }
-.split-home .lrow .amt { font-size: 15px; }
-.split-home .btn { font-size: inherit; }
+.split-home .btn { font-size: 13.5px; }
+.split-line { font-size: 13px; margin-top: 10px; font-weight: 550; }
+.split-net-line.in { color: var(--in); }
+.split-net-line.out { color: var(--out); }

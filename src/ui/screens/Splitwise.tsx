@@ -47,34 +47,48 @@ function SplitActions() {
   );
 }
 
-/** Home card. Shown once Splitwise is in use. */
+/** Home card: compact, laid out like "Last pay week". Shown once Splitwise is in use. */
 export function SplitCard() {
   const d = db.value;
   if (!splitAccount(d)) return null;
   const s = splitSummary(d);
   const h = headline(s.net);
-  const open = s.friends.filter((f) => f.cents !== 0);
+  const top = s.friends.find((f) => f.cents !== 0);
+  const fig = { fontWeight: 800, fontSize: 17 };
+  const lab = { fontSize: 12, fontWeight: 700 };
   return (
-    <section class="card flush split-card split-home">
+    <section class="card split-card split-home" aria-label={`Splitwise: ${h.text}`}>
       <div class="card-h">
         <h2>Splitwise</h2>
         <button class="link" onClick={() => go('#/plan?tab=split')}>
           See all
         </button>
       </div>
-      <div class="split-head">
-        <div class={'split-net amt ' + h.cls}>{h.text}</div>
-        {s.owedToMe > 0 && s.iOwe > 0 && (
-          <div class="muted split-sub">
-            Owed to you <span class="amt in">{money(s.owedToMe)}</span> · you owe <span class="amt out">{money(s.iOwe)}</span>
-          </div>
-        )}
+      <div class="tiles" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
+        <div>
+          <div class="muted" style={lab}>Owed to you</div>
+          <div class="amt in" style={fig}>{money(s.owedToMe)}</div>
+        </div>
+        <div>
+          <div class="muted" style={lab}>You owe</div>
+          <div class="amt out" style={fig}>{money(s.iOwe)}</div>
+        </div>
+        <div>
+          <div class="muted" style={lab}>Overall</div>
+          <div class={'amt ' + (s.net < 0 ? 'out' : 'in')} style={fig}>{s.net === 0 ? 'Settled' : (s.net > 0 ? '+' : '−') + money(Math.abs(s.net))}</div>
+        </div>
       </div>
-      {open.slice(0, 3).map((f) => (
-        <FriendRow f={f} key={f.key || 'earlier'} />
-      ))}
-      <div style={{ padding: '4px 18px 16px' }}>
-        <SplitActions />
+      <div class="muted split-line">
+        <b class={'split-net-line ' + h.cls}>{h.text}</b>
+        {top && top.key ? ` · ${top.name} ${top.cents > 0 ? 'owes you' : 'you owe'} ${money(Math.abs(top.cents))}` : ''}
+      </div>
+      <div class="btn-row" style={{ marginTop: 12 }}>
+        <button class="btn sm primary" onClick={() => openSheet({ type: 'split' })}>
+          <Icon name="users" size={15} /> Split a bill
+        </button>
+        <button class="btn sm soft" onClick={() => openSheet({ type: 'settle' })}>
+          <Icon name="swap" size={15} /> Settle up
+        </button>
       </div>
     </section>
   );
