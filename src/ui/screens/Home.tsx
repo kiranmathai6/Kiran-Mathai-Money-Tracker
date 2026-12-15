@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'preact/hooks';
 import { db, today, settings, updateSettings } from '../../store/store';
 import { syncState } from '../../store/sync';
 import { budgetStatuses, periodPrefs, project } from '../../lib/planner';
@@ -215,7 +216,21 @@ function Accounts() {
   );
 }
 
+/** True on the two-column (desktop) layout. */
+function useWide() {
+  const q = '(min-width: 980px)';
+  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
 export function Home() {
+  const wide = useWide(); // Splitwise sits beside loans on desktop, after "Coming up" on the phone
   const d = db.value;
   const t = today.value;
   const prefs = periodPrefs(d);
@@ -259,8 +274,8 @@ export function Home() {
             </div>
           )}
           <WeekPlanCard />
-          <SplitCard />
           <ComingUp />
+          {!wide && <SplitCard />}
           {insights.length > 0 && (
             <div>
               <div class="section-title">For you</div>
@@ -274,6 +289,7 @@ export function Home() {
         </div>
         <div class="stack">
           <ProgressCard />
+          {wide && <SplitCard />}
           <PayWeek />
           {summaries.map((s) => {
             const top = s.topCategory ? catOf(s.topCategory.id) : undefined;
