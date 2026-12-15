@@ -5,7 +5,7 @@ import { money, toCents } from '../lib/money';
 import { newAccount } from '../lib/defaults';
 import { getConf, session } from '../store/sync';
 import { safeToSpend } from '../lib/planner';
-import { accountBalance } from '../lib/ledger';
+import { accountBalance, SPLIT_ACCOUNT_ID } from '../lib/ledger';
 import { Icon } from './icons';
 import { Field, MoneyInput, Seg, toast, ToggleRow } from './components';
 import { openSheet } from './state';
@@ -41,7 +41,7 @@ export function Onboarding() {
   const [jointDay, setJointDay] = useState(weekday(t));
   const [jointNext, setJointNext] = useState(t);
 
-  const accountId = () => db.value.accounts.find((a) => !a.deleted && !a.joint)?.id;
+  const accountId = () => db.value.accounts.find((a) => !a.deleted && !a.joint && a.id !== SPLIT_ACCOUNT_ID)?.id;
   // Setup never adds a second copy: if a commitment already exists (setup run again), it is updated instead.
   const liveSched = (f: (s: Schedule) => boolean) => db.value.schedules.find((s) => !s.deleted && f(s));
   const saveSched = (existing: Schedule | undefined, fields: Partial<Schedule>) =>

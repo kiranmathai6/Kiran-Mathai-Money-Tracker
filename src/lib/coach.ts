@@ -14,7 +14,7 @@
  * Everything here is a pure function of (db, today) and is covered by tests/unit/coach.test.ts.
  */
 import { addDays, diffDays, type ISODate } from './dates';
-import { personalTxns, spendableAccounts, accountBalance } from './ledger';
+import { personalTxns, spendableAccounts, accountBalance, SPLIT_ACCOUNT_ID } from './ledger';
 import { loanCaps, fixedLoans, fixedLoanStatus } from './loans';
 import { money } from './money';
 import { periodContaining } from './periods';
@@ -36,6 +36,7 @@ export function isEssential(c: Pick<Category, 'name'> | undefined): boolean {
 /** Everyday spending: your own expenses that aren't scheduled commitments or loan repayments. */
 export function everydayExpenses(db: DB): Txn[] {
   const spendIds = new Set(spendableAccounts(db).map((a) => a.id));
+  spendIds.add(SPLIT_ACCOUNT_ID); // your share of a bill a friend paid is your spending too
   return personalTxns(db).filter((t) => t.kind === 'expense' && t.source !== 'schedule' && t.schedule_id == null && !t.loan_id && t.source !== 'adjustment' && spendIds.has(t.account_id));
 }
 
@@ -206,7 +207,7 @@ export function savingsAdvice(db: DB, today: ISODate): SavingsAdvice {
 
 /** True when a schedule already moves money into one of your own (non-joint) savings accounts. */
 export function hasPersonalSavingsTransfer(db: DB, today: ISODate): boolean {
-  const savings = new Set(db.accounts.filter((a) => !a.deleted && !a.joint && !a.include_in_spendable).map((a) => a.id));
+  const savings = new Set(db.accounts.filter((a) => !a.deleted && !a.joint && !a.include_in_spendable && a.id !== SPLIT_ACCOUNT_ID).map((a) => a.id));
   return commitments(db, today).some((c) => c.type === 'savings' && !!c.schedule.to_account_id && savings.has(c.schedule.to_account_id));
 }
 

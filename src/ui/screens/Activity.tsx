@@ -9,11 +9,14 @@ import { accMap, openSheet, route, txnVisual, catOf } from '../state';
 import { SyncButton } from './Home';
 import { confirmTxn } from '../actions';
 import type { Txn } from '../../lib/types';
+import { describeSplitTxn, isSplitTxn, SPLIT_COLOR } from '../../lib/splitwise';
 
 type Filter = 'all' | 'expense' | 'income' | 'transfer' | 'pending' | 'scheduled';
 
 export function TxnRow({ t, showDate }: { t: Txn; showDate?: boolean }) {
-  const v = txnVisual(t);
+  const base = txnVisual(t);
+  const sw = isSplitTxn(t) ? describeSplitTxn(t, base.name) : null;
+  const v = sw ? { ...base, icon: 'users', color: SPLIT_COLOR } : base;
   const acc = accMap.value.get(t.account_id);
   const sign = t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : '';
   const needsAmount = t.status === 'pending' && t.kind === 'income' && t.amount_cents === 0;
@@ -21,11 +24,11 @@ export function TxnRow({ t, showDate }: { t: Txn; showDate?: boolean }) {
     <button class="lrow" onClick={() => openSheet(needsAmount ? { type: 'pay', entry: t } : { type: 'txn', txn: t })} style={{ opacity: t.status === 'skipped' ? 0.5 : 1 }}>
       <Avatar icon={v.icon} color={v.color} />
       <div class="grow">
-        <div class="t1">{t.payee || v.name}</div>
+        <div class="t1">{sw ? sw.title : t.payee || v.name}</div>
         <div class="t2">
           {showDate ? relativeDay(t.date, today.value) + ' · ' : ''}
-          {t.kind === 'transfer' ? `${acc?.name ?? ''} → ${accMap.value.get(t.to_account_id ?? '')?.name ?? ''}` : v.name}
-          {t.note ? ' · ' + t.note : ''}
+          {sw ? sw.sub : t.kind === 'transfer' ? `${acc?.name ?? ''} → ${accMap.value.get(t.to_account_id ?? '')?.name ?? ''}` : v.name}
+          {!sw && t.note ? ' · ' + t.note : ''}
         </div>
       </div>
       <div style={{ textAlign: 'right' }}>

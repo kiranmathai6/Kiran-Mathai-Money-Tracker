@@ -275,7 +275,7 @@ test('phone and laptop used at the same time stay identical', async ({ browser }
   await phone.ctx.close();
 });
 
-test('a Splitwise-style debt added on the phone reaches the cloud and the laptop', async ({ browser }) => {
+test('a Splitwise bill split on the phone reaches the cloud and the laptop', async ({ browser }) => {
   const laptop = await device(browser, 'laptop');
   await signIn(laptop.page, true);
   await setUp(laptop.page);
@@ -284,24 +284,29 @@ test('a Splitwise-style debt added on the phone reaches the cloud and the laptop
   await signIn(phone.page);
   await expect(phone.page.getByLabel('Safe to spend')).toBeVisible();
 
-  await phone.page.goto('./#/plan?tab=loans');
-  await phone.page.getByRole('button', { name: 'Money I owe (Splitwise)' }).click();
-  await phone.page.locator('.sheet input.input.num').first().fill('755');
-  await phone.page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
-  await expect.poll(() => cloud.rows('loans').filter((l) => l.name === 'Splitwise').map((l) => l.total_cents)).toEqual([75500]);
+  // a friend paid; I owe my share
+  await phone.page.goto('./#/plan?tab=split');
+  await phone.page.getByRole('button', { name: 'Split a bill' }).click();
+  await phone.page.getByRole('tab', { name: 'A friend paid' }).click();
+  await phone.page.locator('#split-total').fill('200');
+  await phone.page.getByLabel('Friend who paid').fill('Sam');
+  await phone.page.getByRole('button', { name: 'Save split' }).click();
+  await expect.poll(() => cloud.rows('accounts').filter((a) => a.id === 'acc-splitwise').length).toBe(1);
+  await expect.poll(() => cloud.rows('transactions').filter((t) => t.account_id === 'acc-splitwise').map((t) => t.amount_cents)).toEqual([10000]);
 
-  // record a part payment against it on the laptop
+  // the laptop sees it and records paying Sam back
   await laptop.page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await laptop.page.goto('./#/plan?tab=loans');
-  await expect(laptop.page.locator('.loan-card')).toHaveCount(2);
-  const card = laptop.page.locator('.loan-card', { hasText: 'Splitwise' });
-  await expect(card).toContainText('$755.00');
-  await card.getByRole('button', { name: 'Record a payment' }).click();
-  await laptop.page.locator('.sheet').getByRole('textbox', { name: 'Amount' }).first().fill('100');
-  await laptop.page.getByRole('button', { name: 'Record repayment' }).click();
-  await expect.poll(() => cloud.rows('transactions').filter((t) => t.payee?.startsWith('Splitwise')).map((t) => t.amount_cents)).toEqual([10000]);
-  await laptop.page.goto('./#/plan?tab=loans');
-  await expect(laptop.page.locator('.loan-card', { hasText: 'Splitwise' })).toContainText('$655.00');
+  await laptop.page.goto('./#/home');
+  const card = laptop.page.locator('.split-card');
+  await expect(card).toContainText('You owe $100.00');
+  await card.getByRole('button', { name: 'Settle up', exact: true }).click();
+  await laptop.page.getByRole('button', { name: 'Record payment' }).click();
+  await expect(card).toContainText('All settled up');
+  await expect.poll(() => cloud.rows('transactions').filter((t) => t.to_account_id === 'acc-splitwise').map((t) => t.amount_cents)).toEqual([10000]);
+  await phone.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await phone.page.goto('./#/home');
+  await expect(phone.page.locator('.split-card')).toContainText('All settled up');
+  expect(cloud.rows('accounts').filter((a) => a.id === 'acc-splitwise')).toHaveLength(1);
   expect([...laptop.errors, ...phone.errors]).toEqual([]);
   await laptop.ctx.close();
   await phone.ctx.close();

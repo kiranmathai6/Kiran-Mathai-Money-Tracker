@@ -49,8 +49,11 @@ export function personalTxns(db: DB): Txn[] {
   return live(db.transactions).filter((t) => t.kind === 'transfer' || !joint.has(t.account_id));
 }
 
+/** The Splitwise account (money shared with friends) — shown in its own section, never as a normal account. */
+export const SPLIT_ACCOUNT_ID = 'acc-splitwise';
+
 export function activeAccounts(db: DB): Account[] {
-  return db.accounts.filter((a) => !a.deleted && !a.archived).sort((a, b) => a.sort - b.sort);
+  return db.accounts.filter((a) => !a.deleted && !a.archived && a.id !== SPLIT_ACCOUNT_ID).sort((a, b) => a.sort - b.sort);
 }
 
 export function spendableAccounts(db: DB): Account[] {

@@ -1,6 +1,7 @@
 /** UI state: hash routing, open sheet, lookups. */
 import { signal, computed } from '@preact/signals';
 import type { Account, Budget, Category, Goal, Loan, Schedule, Txn } from '../lib/types';
+import type { SplitPreset } from './sheets/SplitSheets';
 import { db } from '../store/store';
 
 export type Tab = 'home' | 'activity' | 'plan' | 'insights' | 'more';
@@ -36,7 +37,9 @@ export type SheetState =
   | { type: 'loan-extra'; loan: Loan }
   | { type: 'joint-setup' }
   | { type: 'deleted' }
-  | { type: 'security'; offer?: boolean };
+  | { type: 'security'; offer?: boolean }
+  | { type: 'split'; preset?: SplitPreset; whoPaid?: 'me' | 'friend'; friend?: string }
+  | { type: 'settle'; friend?: string };
 
 export const sheet = signal<SheetState | null>(null);
 export const openSheet = (s: SheetState) => (sheet.value = s);

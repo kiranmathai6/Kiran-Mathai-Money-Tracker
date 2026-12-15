@@ -22,7 +22,7 @@
 ## Data model (src/lib/types.ts ↔ supabase/migrations/*_schema.sql)
 | table | purpose |
 |---|---|
-| accounts | bank accounts; `opening_cents` + transactions = balance; `include_in_spendable`; `joint` (shared, e.g. joint savings — excluded from personal income/spending) |
+| accounts | bank accounts; `opening_cents` + transactions = balance; `include_in_spendable`; `joint` (shared, e.g. joint savings — excluded from personal income/spending). The fixed id `acc-splitwise` is the Splitwise balance (+ friends owe me, − I owe; never spendable, never listed as a normal account; friend = `payee` on its entries) — see `src/lib/splitwise.ts` |
 | categories | expense / income categories with colour + icon |
 | transactions | every money movement; `kind` expense/income/transfer; `status` confirmed/pending/skipped; `source`; `loan_id` (extra loan repayment) |
 | schedules | recurring rules (salary, rent, bills, transfers). One `is_payday` drives countdown/safe-to-spend |

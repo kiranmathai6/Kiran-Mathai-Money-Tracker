@@ -7,6 +7,7 @@ import { rulePatternFor, normalisePayee } from '../lib/categorise';
 import { money } from '../lib/money';
 import type { Account, Loan, Schedule, Txn } from '../lib/types';
 import type { Projected } from '../lib/schedule';
+import { planSettle, planSplitBill, SPLIT_ACCOUNT_ID, SPLIT_COLOR, type SettleInput, type SplitBillInput } from '../lib/splitwise';
 
 export function newTxn(p: Partial<Txn> = {}): Txn {
   const firstAcc = db.value.accounts.find((a) => !a.deleted && !a.archived && a.include_in_spendable) ?? db.value.accounts.find((a) => !a.deleted);
@@ -317,4 +318,34 @@ export function archiveLoan(loan: Loan) {
       if (s) upsert('schedules', { ...s });
     },
   });
+}
+
+/* ---------------- Splitwise (shared bills with friends) ---------------- */
+
+/** The Splitwise account is created the first time you split a bill (it is never a normal, spendable account). */
+export function ensureSplitAccount(): Account {
+  const existing = db.value.accounts.find((a) => a.id === SPLIT_ACCOUNT_ID);
+  if (existing && !existing.deleted && !existing.archived) return existing;
+  const acc: Account = existing
+    ? { ...existing, deleted: false, archived: false }
+    : { id: SPLIT_ACCOUNT_ID, name: 'Splitwise', type: 'cash', opening_cents: 0, include_in_spendable: false, archived: false, sort: 99, color: SPLIT_COLOR, joint: false, updated_at: nowIso(), deleted: false };
+  upsert('accounts', acc);
+  return acc;
+}
+
+export function saveSplitBill(input: SplitBillInput) {
+  ensureSplitAccount();
+  const rows = planSplitBill(input).map((p) => newTxn(p));
+  upsert('transactions', rows);
+  const owed = input.total - Math.min(input.myShare, input.total);
+  const who = input.friends.length ? input.friends.join(', ') : 'Friends';
+  const msg = input.whoPaid === 'me' ? (owed > 0 ? `${who} owe${input.friends.length === 1 ? 's' : ''} you ${money(owed)}` : 'Saved') : `You owe ${input.friends[0] || 'them'} ${money(Math.min(input.myShare, input.total))}`;
+  toast(msg, { label: 'Undo', run: () => upsert('transactions', rows.map((r) => ({ ...r, deleted: true }))) });
+}
+
+export function settleUp(input: SettleInput) {
+  ensureSplitAccount();
+  const t = newTxn(planSettle(input));
+  upsert('transactions', t);
+  toast(input.direction === 'they-paid-me' ? `${input.friend || 'Friend'} paid you ${money(input.amount)} 🎉` : `You paid ${input.friend || 'them'} ${money(input.amount)}`, { label: 'Undo', run: () => upsert('transactions', { ...t, deleted: true }) });
 }

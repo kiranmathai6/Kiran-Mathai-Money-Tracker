@@ -9,6 +9,7 @@ import { Avatar, Field, MoneyInput, Seg, Sheet, toast } from '../components';
 import { closeSheet, openSheet, schedMap } from '../state';
 import { deleteTxn, newTxn, payeeSuggestions, saveTxn } from '../actions';
 import type { Txn } from '../../lib/types';
+import { isSplitTxn, splitAccount } from '../../lib/splitwise';
 
 export function TxnSheet({ txn, defaults }: { txn?: Txn; defaults?: Partial<Txn> }) {
   const exists = !!txn && db.value.transactions.some((x) => x.id === txn.id);
@@ -16,7 +17,8 @@ export function TxnSheet({ txn, defaults }: { txn?: Txn; defaults?: Partial<Txn>
   const [amount, setAmount] = useState(t.amount_cents ? centsToInput(t.amount_cents) : '');
   const [catTouched, setCatTouched] = useState(!!t.category_id);
   const d = db.value;
-  const accounts = activeAccounts(d);
+  const swAcc = isSplitTxn(t) ? splitAccount(d) : undefined;
+  const accounts = swAcc ? [...activeAccounts(d), swAcc] : activeAccounts(d);
   const cats = d.categories.filter((c) => !c.deleted && !c.archived && c.kind === (t.kind === 'income' ? 'income' : 'expense')).sort((a, b) => a.sort - b.sort);
   const schedule = t.schedule_id ? schedMap.value.get(t.schedule_id) : undefined;
   const isExpected = !!t.schedule_id && !exists;
@@ -131,6 +133,23 @@ export function TxnSheet({ txn, defaults }: { txn?: Txn; defaults?: Partial<Txn>
         />
       )}
       <MoneyInput big value={amount} onInput={setAmount} autoFocus={!exists && !isExpected} />
+      {!exists && !schedule && t.kind === 'expense' && (
+        <button
+          type="button"
+          class="btn soft block split-link"
+          onClick={() => openSheet({ type: 'split', preset: { total: cents > 0 ? cents : undefined, what: t.payee, categoryId: t.category_id, date: t.date, accountId: t.account_id } })}
+        >
+          <Icon name="users" size={17} /> Shared with friends? Split this bill
+        </button>
+      )}
+      {swAcc && (
+        <div class="banner" style={{ marginBottom: 10 }}>
+          <Icon name="users" size={18} />
+          <div class="grow" style={{ fontSize: 13 }}>
+            A Splitwise entry. Changing or deleting it updates who owes whom.
+          </div>
+        </div>
+      )}
       {quick.length > 0 && (
         <div class="chips" style={{ marginBottom: 12 }}>
           {quick.map((q) => (

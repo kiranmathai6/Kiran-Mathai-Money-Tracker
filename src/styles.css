@@ -428,3 +428,14 @@ html, body { overflow-x: hidden; }
 
 /* ---------- device lock ---------- */
 .lock-screen { justify-content: center; }
+
+/* Splitwise */
+.split-head { padding: 0 18px 8px; }
+.split-net { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+.split-net.in { color: var(--in); }
+.split-net.out { color: var(--out); }
+.split-actions .btn { min-height: 48px; }
+.split-summary { padding: 12px 14px; border-radius: var(--r-md); background: var(--in-soft); }
+.split-summary.out { background: var(--out-soft); }
+.split-people { padding: 4px 2px; }
+.split-link { margin: -4px 0 12px; min-height: 44px; font-size: 14px; }

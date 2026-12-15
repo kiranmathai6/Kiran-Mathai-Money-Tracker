@@ -160,7 +160,7 @@ export function FixedLoanSheet({ loan, flexible: startFlexible }: { loan?: Loan;
     >
       <div class="fields">
         <Field label="Name">
-          <input class="input" value={l.name} placeholder={flexible ? 'e.g. Splitwise' : 'e.g. Student loan'} onInput={(e) => setL({ ...l, name: e.currentTarget.value })} />
+          <input class="input" value={l.name} placeholder={flexible ? 'e.g. Money from a friend' : 'e.g. Student loan'} onInput={(e) => setL({ ...l, name: e.currentTarget.value })} />
         </Field>
         <Field label="How you'll pay it back">
           <Seg

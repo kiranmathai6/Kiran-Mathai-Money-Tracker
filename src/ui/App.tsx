@@ -18,6 +18,7 @@ import { TxnSheet } from './sheets/TxnSheet';
 import { ScheduleSheet } from './sheets/ScheduleSheet';
 import { AccountSheet, BudgetSheet, CategorySheet, GoalAddSheet, GoalSheet, HelpSheet, LoanSheet, ReconcileSheet, SettingsSheet } from './sheets/Forms';
 import { CloudSheet, ImportSheet } from './sheets/DataSheets';
+import { SettleSheet, SplitBillSheet } from './sheets/SplitSheets';
 import { ExtraRepaymentSheet, FixedLoanSheet, JointSetupSheet, PaySheet } from './sheets/MoneySheets';
 
 const NAV: { tab: Tab; label: string; icon: string }[] = [
@@ -87,6 +88,10 @@ function Sheets() {
       return <HelpSheet />;
     case 'security':
       return <SecuritySheet offer={s.offer} />;
+    case 'split':
+      return <SplitBillSheet preset={s.preset} whoPaid={s.whoPaid} friend={s.friend} />;
+    case 'settle':
+      return <SettleSheet friend={s.friend} />;
     default:
       return null;
   }

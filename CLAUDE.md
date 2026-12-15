@@ -33,7 +33,7 @@ Open `http://localhost:5173/?demo` for the app with fictional sample data (separ
 - Vite + TypeScript + Preact + @preact/signals. No UI library; charts are hand-written SVG (`src/ui/components.tsx`).
 - `src/lib/` — **pure, tested** logic: `dates` (Adelaide), `money` (cents), `schedule` (recurrence engine),
   `planner` (safe-to-spend + horizons, forecast, pay history, budgets, goals, loans), `coach` (weekly money plan, learned
-  budgets, savings suggestion, emergency fund, joint savings), `loans` (fixed-total loan tracker + repayment caps),
+  budgets, savings suggestion, emergency fund, joint savings), `loans` (fixed-total loan tracker + repayment caps), `splitwise` (shared bills both ways: account `acc-splitwise`),
   `insights`, `periods`, `ledger`, `csv` (bank import),
   `categorise`, `demo`.
 - `src/store/store.ts` — whole DB in a signal, persisted to localStorage, `dirty` set for sync, `runAutomation()`.
