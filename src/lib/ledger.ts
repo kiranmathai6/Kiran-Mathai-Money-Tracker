@@ -46,7 +46,12 @@ export function accountBalance(db: DB, acc: Account, asOf?: ISODate): number {
  */
 export function personalTxns(db: DB): Txn[] {
   const joint = new Set(db.accounts.filter((a) => a.joint).map((a) => a.id));
-  return live(db.transactions).filter((t) => t.kind === 'transfer' || !joint.has(t.account_id));
+  return live(db.transactions).filter((t) => (t.kind === 'transfer' || !joint.has(t.account_id)) && !isEarlierDebt(t));
+}
+
+/** A Splitwise debt from before the app (owed to one friend): changes who owes whom, but is not new spending. */
+export function isEarlierDebt(t: Pick<Txn, 'source' | 'account_id'>): boolean {
+  return t.source === 'adjustment' && t.account_id === 'acc-splitwise';
 }
 
 /** The Splitwise account (money shared with friends) — shown in its own section, never as a normal account. */

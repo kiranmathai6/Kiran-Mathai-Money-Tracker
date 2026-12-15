@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { acc, makeDB, txn } from './helpers';
-import { splitItems, planMarkPaid, paidIdFor, divide, equalShare, knownFriends, parseFriends, planSettle, planSplitBill, splitSummary, SPLIT_ACCOUNT_ID, describeSplitTxn } from '../../src/lib/splitwise';
-import { accountBalance, activeAccounts, spendableAccounts } from '../../src/lib/ledger';
+import { planEarlierDebt, splitItems, planMarkPaid, paidIdFor, divide, equalShare, knownFriends, parseFriends, planSettle, planSplitBill, splitSummary, SPLIT_ACCOUNT_ID, describeSplitTxn } from '../../src/lib/splitwise';
+import { accountBalance, activeAccounts, personalTxns, spendableAccounts, totalsBetween } from '../../src/lib/ledger';
 import { everydayExpenses } from '../../src/lib/coach';
 import { safeUntil } from '../../src/lib/planner';
 import type { Txn } from '../../src/lib/types';
@@ -121,5 +121,24 @@ describe('Splitwise', () => {
     // undo: the payment is soft-deleted → open again
     db = { ...db, transactions: db.transactions.map((x) => (x.id === p1.id ? { ...x, deleted: true } : x)) };
     expect(splitItems(db).find((i) => i.friend === 'Sam')!.status).toBe('open');
+  });
+
+  it('earlier debts per friend: who owes whom changes, spending does not, and each can be marked paid', () => {
+    const sw0 = { ...split, opening_cents: 0 };
+    const t = rows([planEarlierDebt('Robin', 40000, D), planEarlierDebt('Casey', 15000, D)]);
+    let db = makeDB({ accounts: [everyday, sw0], transactions: t });
+    const by = Object.fromEntries(splitSummary(db).friends.map((f) => [f.name, f.cents]));
+    expect(by).toEqual({ Robin: -40000, Casey: -15000 });
+    expect(splitSummary(db).iOwe).toBe(55000);
+    expect(personalTxns(db)).toHaveLength(0);
+    expect(everydayExpenses(db)).toHaveLength(0);
+    expect(describeSplitTxn(t[1], '')).toEqual({ title: 'Earlier balance', sub: 'You owed Casey from before' });
+    const items = splitItems(db);
+    expect(items.map((i) => [i.what, i.friend, i.owesMe, i.status])).toEqual(expect.arrayContaining([['Earlier balance', 'Casey', false, 'open'], ['Earlier balance', 'Robin', false, 'open']]));
+    const casey = items.find((i) => i.friend === 'Casey')!;
+    db = { ...db, transactions: [...db.transactions, txn({ ...planMarkPaid(casey, 'a1', D), date: D })] };
+    expect(splitItems(db).find((i) => i.friend === 'Casey')!.status).toBe('paid');
+    expect(accountBalance(db, everyday)).toBe(100000 - 15000); // paying back comes out of the bank
+    expect(totalsBetween(personalTxns(db), D, D).expenses).toBe(0); // and isn't spending
   });
 });

@@ -5,7 +5,7 @@ import { budgetStatuses, periodPrefs, project } from '../../lib/planner';
 import { coachInsights } from '../../lib/coach';
 import { PayPrompt, ProgressCard, SafeHero, WeekPlanCard } from './Money';
 import { generateInsights, automaticSummaries } from '../../lib/insights';
-import { activeAccounts, accountBalance, live } from '../../lib/ledger';
+import { activeAccounts, accountBalance, live, personalTxns } from '../../lib/ledger';
 import { periodContaining } from '../../lib/periods';
 import { addDays, diffDays, displayDate, relativeDay, todayAdelaide, WEEKDAYS_SHORT, weekday } from '../../lib/dates';
 import { money } from '../../lib/money';
@@ -114,7 +114,7 @@ function PayWeek() {
   const t = today.value;
   const prefs = periodPrefs(d);
   const wk = periodContaining('week', t, prefs);
-  const tx = live(d.transactions).filter((x) => x.kind === 'expense' && x.date >= wk.start && x.date <= wk.end);
+  const tx = personalTxns(d).filter((x) => x.kind === 'expense' && x.date >= wk.start && x.date <= wk.end);
   const spent = tx.reduce((s, x) => s + x.amount_cents, 0);
   const everyday = tx.filter((x) => x.source !== 'schedule').reduce((s, x) => s + x.amount_cents, 0);
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk.start, i));
@@ -129,7 +129,7 @@ function PayWeek() {
   for (let i = 1; i <= 6; i++) {
     const s0 = addDays(wk.start, -7 * i);
     const e0 = addDays(s0, 6);
-    const w = live(d.transactions).filter((x) => x.kind === 'expense' && x.source !== 'schedule' && x.date >= s0 && x.date <= e0);
+    const w = personalTxns(d).filter((x) => x.kind === 'expense' && x.source !== 'schedule' && x.date >= s0 && x.date <= e0);
     if (w.length) {
       prevTotal += w.reduce((s, x) => s + x.amount_cents, 0);
       weeks++;
