@@ -55,7 +55,7 @@ export function SplitCard() {
   const h = headline(s.net);
   const open = s.friends.filter((f) => f.cents !== 0);
   return (
-    <section class="card flush split-card">
+    <section class="card flush split-card split-home">
       <div class="card-h">
         <h2>Splitwise</h2>
         <button class="link" onClick={() => go('#/plan?tab=split')}>
