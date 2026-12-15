@@ -459,3 +459,8 @@ html, body { overflow-x: hidden; }
 .split-line { font-size: 13px; margin-top: 10px; font-weight: 550; }
 .split-net-line.in { color: var(--in); }
 .split-net-line.out { color: var(--out); }
+.split-item { gap: 10px; }
+.split-item-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; }
+.split-item.done .t1 { color: var(--ink-3); }
+.split-mark { margin-top: 4px; min-height: 32px; padding: 5px 10px; font-size: 13px; }
+.split-paid { margin-top: 4px; border: 0; cursor: pointer; background: var(--in-soft); color: var(--in); }

@@ -180,8 +180,57 @@ export function describeSplitTxn(t: Txn, categoryName: string): { title: string;
   const who = t.payee.trim();
   if (t.kind === 'expense') return { title: t.note || categoryName, sub: `${who ? `${who} paid` : 'A friend paid'} · your share · ${categoryName}` };
   if (t.to_account_id === SPLIT_ACCOUNT_ID) {
-    const settle = t.note === 'I paid them back';
+    const settle = isRepayNote(t.note);
     return { title: settle ? `Paid ${who || 'a friend'} back` : `${who || 'Friends'} owe${who ? 's' : ''} you`, sub: settle ? 'Splitwise · settled up' : `Splitwise · ${t.note || 'shared bill'}` };
   }
   return { title: `${who || 'A friend'} paid you back`, sub: 'Splitwise · settled up' };
+}
+
+/* ---------------- paid or not, per split ---------------- */
+
+const isRepayNote = (note: string) => note.startsWith('I paid them back') || note.startsWith('Paid me back');
+
+/** A split itself (someone owes someone for a bill) — not a payment settling it. */
+export function isSplitCharge(t: Txn): boolean {
+  if (t.kind === 'expense') return t.account_id === SPLIT_ACCOUNT_ID;
+  return t.kind === 'transfer' && t.to_account_id === SPLIT_ACCOUNT_ID && !isRepayNote(t.note);
+}
+
+/** The payment that marks one split as paid has a fixed id, so it can be undone and is never doubled. */
+export const paidIdFor = (entryId: string) => `${entryId}_paid`;
+
+export interface SplitItem {
+  entry: Txn;
+  what: string;
+  friend: string;
+  owesMe: boolean; // true: the friend owes me; false: I owe the friend
+  cents: number;
+  status: 'paid' | 'settled' | 'open'; // paid = marked paid here; settled = everything with that friend is settled
+  payment: Txn | null;
+}
+
+export function splitItems(db: DB): SplitItem[] {
+  const sum = splitSummary(db);
+  const bal = new Map(sum.friends.map((f) => [f.key, f.cents]));
+  const byId = new Map(db.transactions.map((t) => [t.id, t]));
+  return sum.entries.filter(isSplitCharge).map((entry) => {
+    const pay = byId.get(paidIdFor(entry.id));
+    const payment = pay && !pay.deleted && pay.status !== 'skipped' ? pay : null;
+    const key = friendKey(entry.payee);
+    return {
+      entry,
+      what: entry.kind === 'expense' ? entry.note || 'Shared bill' : entry.note || 'Shared bill',
+      friend: entry.payee.trim(),
+      owesMe: entry.kind === 'transfer',
+      cents: entry.amount_cents,
+      status: payment ? 'paid' : key && bal.get(key) === 0 ? 'settled' : 'open',
+      payment,
+    };
+  });
+}
+
+/** The payment that marks a split as paid: the friend paid me back, or I paid the friend back. */
+export function planMarkPaid(item: SplitItem, accountId: string, date: ISODate): TxnDraft & { id: string } {
+  const p = planSettle({ direction: item.owesMe ? 'they-paid-me' : 'i-paid-them', friend: item.friend, amount: item.cents, date, accountId: item.owesMe ? item.entry.account_id || accountId : accountId });
+  return { ...p, id: paidIdFor(item.entry.id), note: `${p.note} · ${item.what}` };
 }

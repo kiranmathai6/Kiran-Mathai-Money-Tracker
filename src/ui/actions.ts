@@ -7,7 +7,7 @@ import { rulePatternFor, normalisePayee } from '../lib/categorise';
 import { money } from '../lib/money';
 import type { Account, Loan, Schedule, Txn } from '../lib/types';
 import type { Projected } from '../lib/schedule';
-import { planSettle, planSplitBill, SPLIT_ACCOUNT_ID, SPLIT_COLOR, type SettleInput, type SplitBillInput } from '../lib/splitwise';
+import { planMarkPaid, planSettle, planSplitBill, SPLIT_ACCOUNT_ID, SPLIT_COLOR, type SettleInput, type SplitBillInput, type SplitItem } from '../lib/splitwise';
 
 export function newTxn(p: Partial<Txn> = {}): Txn {
   const firstAcc = db.value.accounts.find((a) => !a.deleted && !a.archived && a.include_in_spendable) ?? db.value.accounts.find((a) => !a.deleted);
@@ -348,4 +348,20 @@ export function settleUp(input: SettleInput) {
   const t = newTxn(planSettle(input));
   upsert('transactions', t);
   toast(input.direction === 'they-paid-me' ? `${input.friend || 'Friend'} paid you ${money(input.amount)} 🎉` : `You paid ${input.friend || 'them'} ${money(input.amount)}`, { label: 'Undo', run: () => upsert('transactions', { ...t, deleted: true }) });
+}
+
+/** Mark one split as paid (records the payment) — or undo that. */
+export function markSplitPaid(item: SplitItem) {
+  const acc = db.value.accounts.find((a) => !a.deleted && !a.archived && a.include_in_spendable && !a.joint && a.id !== SPLIT_ACCOUNT_ID);
+  const p = planMarkPaid(item, acc?.id ?? '', today.value);
+  const t = newTxn(p);
+  upsert('transactions', t);
+  toast(item.owesMe ? `${item.friend || 'Friend'} paid you ${money(item.cents)} ✓` : `You paid ${item.friend || 'them'} ${money(item.cents)} ✓`, { label: 'Undo', run: () => upsert('transactions', { ...t, deleted: true }) });
+}
+
+export function unmarkSplitPaid(item: SplitItem) {
+  if (!item.payment) return;
+  const p = item.payment;
+  upsert('transactions', { ...p, deleted: true });
+  toast('Marked as not paid', { label: 'Undo', run: () => upsert('transactions', { ...p, deleted: false }) });
 }

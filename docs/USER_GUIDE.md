@@ -39,6 +39,8 @@ Works both ways, like the Splitwise app. Find it on **Home** (the Splitwise card
   Adding a normal expense? Tap **Shared with friends? Split this bill** on the Add form.
 - **Split a bill → A friend paid**: your share counts as your spending and is added to what you owe them.
 - **Settle up**: tap a friend (or **Settle up**) when they pay you back or you pay them. The amount is filled in.
+- **Paid or not, per split**: Plan → Splitwise → **Splits** lists every split (e.g. each friend's part of a trip)
+  with **They paid** / **I paid** buttons. Tap it when that one is paid back; it turns to **Paid ✓** (tap again to undo).
 - The card shows "You're owed…" or "You owe…", per friend. Splitwise money is never counted in safe to spend.
   What you owed before the new Splitwise shows as **Earlier balance**.
 

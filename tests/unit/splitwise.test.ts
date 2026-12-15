@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { acc, makeDB, txn } from './helpers';
-import { divide, equalShare, knownFriends, parseFriends, planSettle, planSplitBill, splitSummary, SPLIT_ACCOUNT_ID, describeSplitTxn } from '../../src/lib/splitwise';
+import { splitItems, planMarkPaid, paidIdFor, divide, equalShare, knownFriends, parseFriends, planSettle, planSplitBill, splitSummary, SPLIT_ACCOUNT_ID, describeSplitTxn } from '../../src/lib/splitwise';
 import { accountBalance, activeAccounts, spendableAccounts } from '../../src/lib/ledger';
 import { everydayExpenses } from '../../src/lib/coach';
 import { safeUntil } from '../../src/lib/planner';
@@ -87,5 +87,39 @@ describe('Splitwise', () => {
 
   it('is empty without the account', () => {
     expect(splitSummary(makeDB({ accounts: [everyday] })).friends).toEqual([]);
+  });
+
+  it('each split can be marked paid (both ways), undone, and settled friends show as settled', () => {
+    const t = rows([
+      ...planSplitBill({ whoPaid: 'me', total: 30000, myShare: 10000, friends: ['Sam', 'Priya'], what: 'Trip', categoryId: 'c1', date: D, accountId: 'a1' }),
+      ...planSplitBill({ whoPaid: 'friend', total: 4000, myShare: 2000, friends: ['Alex'], what: 'Taxi', categoryId: 'c1', date: D, accountId: 'a1' }),
+    ]);
+    let db = makeDB({ accounts: [everyday, split], transactions: t });
+    const items = splitItems(db);
+    expect(items.map((i) => [i.what, i.friend, i.owesMe, i.cents, i.status])).toEqual(
+      expect.arrayContaining([
+        ['Trip', 'Sam', true, 10000, 'open'],
+        ['Trip', 'Priya', true, 10000, 'open'],
+        ['Taxi', 'Alex', false, 2000, 'open'],
+      ]),
+    );
+    const sam = items.find((i) => i.friend === 'Sam')!;
+    const alex = items.find((i) => i.friend === 'Alex')!;
+    const p1 = txn({ ...planMarkPaid(sam, 'a1', D), date: D });
+    const p2 = txn({ ...planMarkPaid(alex, 'a1', D), date: D });
+    expect(p1.id).toBe(paidIdFor(sam.entry.id));
+    db = { ...db, transactions: [...db.transactions, p1, p2] };
+    const after = splitItems(db);
+    expect(after.find((i) => i.friend === 'Sam')!.status).toBe('paid');
+    expect(after.find((i) => i.friend === 'Alex')!.status).toBe('paid');
+    expect(after.find((i) => i.friend === 'Priya')!.status).toBe('open');
+    expect(after).toHaveLength(3); // payments are not splits
+    const by = Object.fromEntries(splitSummary(db).friends.map((f) => [f.name, f.cents]));
+    expect(by).toMatchObject({ Sam: 0, Alex: 0, Priya: 10000 });
+    expect(describeSplitTxn(p2, '').title).toBe('Paid Alex back');
+    expect(describeSplitTxn(p1, '').title).toBe('Sam paid you back');
+    // undo: the payment is soft-deleted → open again
+    db = { ...db, transactions: db.transactions.map((x) => (x.id === p1.id ? { ...x, deleted: true } : x)) };
+    expect(splitItems(db).find((i) => i.friend === 'Sam')!.status).toBe('open');
   });
 });
