@@ -439,3 +439,16 @@ html, body { overflow-x: hidden; }
 .split-summary.out { background: var(--out-soft); }
 .split-people { padding: 4px 2px; }
 .split-link { margin: -4px 0 12px; min-height: 44px; font-size: 14px; }
+/* Splitwise: bigger, easier-to-read text */
+.split-card .card-h h2, .split-list .card-h h2 { font-size: 18px; }
+.split-net { font-size: 28px; }
+.split-sub { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.split-card .lrow .t1, .split-list .lrow .t1 { font-size: 17px; }
+.split-card .lrow .t2, .split-list .lrow .t2 { font-size: 14.5px; }
+.split-card .lrow .amt, .split-list .lrow .amt { font-size: 17px; }
+.split-card .btn, .split-actions .btn { font-size: 16px; }
+.split-summary > div:first-child { font-size: 16px; }
+.split-people { font-size: 15.5px; }
+.split-link { font-size: 15px; }
+.split-card .label { font-size: 14px; }
+.split-card .card-h .link { font-size: 15px; }

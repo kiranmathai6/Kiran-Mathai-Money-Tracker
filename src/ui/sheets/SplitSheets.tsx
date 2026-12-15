@@ -196,7 +196,7 @@ export function SplitBillSheet({ preset, whoPaid: startWho, friend }: { preset?:
         {summary && (
           <div class={'split-summary ' + (who === 'me' ? 'in' : 'out')} role="status">
             <div style={{ fontWeight: 800 }}>{summary}</div>
-            <div class="muted" style={{ fontSize: 13, fontWeight: 550 }}>
+            <div class="muted split-sub">
               {myShare > 0 ? `Your share ${money(myShare)} counts as your spending.` : 'None of it counts as your spending.'}
               {who === 'me' && owedToMe > 0 ? ' The rest is money you get back, not spending.' : ''}
             </div>
@@ -303,7 +303,7 @@ export function SettleSheet({ friend: startFriend }: { friend?: string }) {
         <div class={'split-summary ' + (after === 0 ? 'in' : after > 0 ? 'in' : 'out')} role="status">
           <div style={{ fontWeight: 800 }}>{cents > 0 ? (after === 0 ? `All settled with ${label} 🎉` : `After this: ${owesLine(after, label)}`) : owesLine(bal, label)}</div>
           {cents > 0 && (
-            <div class="muted" style={{ fontSize: 13, fontWeight: 550 }}>
+            <div class="muted split-sub">
               {dir === 'they-paid-me' ? `${money(cents)} comes into your account.` : `${money(cents)} goes out of your account.`} Paying back isn't spending.
             </div>
           )}

@@ -65,7 +65,7 @@ export function SplitCard() {
       <div class="split-head">
         <div class={'split-net amt ' + h.cls}>{h.text}</div>
         {s.owedToMe > 0 && s.iOwe > 0 && (
-          <div class="muted" style={{ fontSize: 13, fontWeight: 600 }}>
+          <div class="muted split-sub">
             Owed to you <span class="amt in">{money(s.owedToMe)}</span> · you owe <span class="amt out">{money(s.iOwe)}</span>
           </div>
         )}
@@ -108,13 +108,13 @@ export function SplitwiseTab() {
             </div>
           </div>
         )}
-        <p class="muted" style={{ fontSize: 13.5, fontWeight: 550, margin: '12px 0 14px' }}>
+        <p class="muted split-sub" style={{ margin: '12px 0 14px' }}>
           Paid for something together? Only your share counts as your spending. What friends owe you, or you owe them, is kept here until you settle up. It isn't counted in safe to spend.
         </p>
         <SplitActions />
       </section>
       {s.friends.length > 0 && (
-        <section class="card flush">
+        <section class="card flush split-list">
           <div class="card-h">
             <h2>Friends</h2>
             <span class="muted" style={{ fontSize: 12.5, fontWeight: 650 }}>
@@ -127,7 +127,7 @@ export function SplitwiseTab() {
         </section>
       )}
       {s.entries.length > 0 && (
-        <section class="card flush">
+        <section class="card flush split-list">
           <div class="card-h">
             <h2>Recent</h2>
           </div>
