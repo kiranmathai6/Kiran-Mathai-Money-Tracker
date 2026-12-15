@@ -178,6 +178,7 @@ export function planSettle(i: SettleInput): TxnDraft {
 /** How a Splitwise entry reads in lists. */
 export function describeSplitTxn(t: Txn, categoryName: string): { title: string; sub: string } {
   const who = t.payee.trim();
+  if (t.kind === 'expense' && t.source === 'adjustment') return { title: t.note || EARLIER_LABEL, sub: `You owed ${who || 'a friend'} from before` };
   if (t.kind === 'expense') return { title: t.note || categoryName, sub: `${who ? `${who} paid` : 'A friend paid'} · your share · ${categoryName}` };
   if (t.to_account_id === SPLIT_ACCOUNT_ID) {
     const settle = isRepayNote(t.note);
@@ -233,4 +234,9 @@ export function splitItems(db: DB): SplitItem[] {
 export function planMarkPaid(item: SplitItem, accountId: string, date: ISODate): TxnDraft & { id: string } {
   const p = planSettle({ direction: item.owesMe ? 'they-paid-me' : 'i-paid-them', friend: item.friend, amount: item.cents, date, accountId: item.owesMe ? item.entry.account_id || accountId : accountId });
   return { ...p, id: paidIdFor(item.entry.id), note: `${p.note} · ${item.what}` };
+}
+
+/** A debt from before the app, owed to one friend (not counted as spending). */
+export function planEarlierDebt(friend: string, cents: number, date: ISODate): TxnDraft & { source: 'adjustment' } {
+  return { kind: 'expense', amount_cents: cents, account_id: SPLIT_ACCOUNT_ID, to_account_id: null, category_id: null, payee: friend.trim(), note: EARLIER_LABEL, date, source: 'adjustment' };
 }
