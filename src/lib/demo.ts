@@ -5,7 +5,7 @@
 import { addDays, weekday } from './dates';
 import { defaultCategories, defaultSettings, newAccount } from './defaults';
 import { generateDue } from './schedule';
-import { effectOn } from './ledger';
+import { effectOn, SPLIT_ACCOUNT_ID } from './ledger';
 import { emptyDB, type DB, type Schedule, type Txn } from './types';
 
 export function buildDemo(today: string): DB {
@@ -70,6 +70,15 @@ export function buildDemo(today: string): DB {
   // one unusual purchase, a few days ago
   extra.push({ id: id(), date: addDays(today, -3), kind: 'expense', amount_cents: 64900, account_id: everyday.id, to_account_id: null, category_id: cat('Shopping'), payee: 'JB Hi-Fi', note: 'Headphones', status: 'confirmed', source: 'manual', schedule_id: null, import_ref: null, loan_id: null, updated_at: now, deleted: false });
   db.transactions.push(...extra);
+  // Splitwise with fictional friends: Jordan owes you for dinner, you owe Alex for movie tickets
+  const sw = { ...newAccount(SPLIT_ACCOUNT_ID, 'Splitwise', now, 0, 99), type: 'cash' as const, include_in_spendable: false, color: '#10B981' };
+  db.accounts.push(sw);
+  const swTx = (p: Partial<Txn>): Txn => ({ id: id(), date: today, kind: 'transfer', amount_cents: 0, account_id: everyday.id, to_account_id: null, category_id: null, payee: '', note: '', status: 'confirmed', source: 'manual', schedule_id: null, import_ref: null, loan_id: null, updated_at: now, deleted: false, ...p });
+  db.transactions.push(
+    swTx({ date: addDays(today, -4), kind: 'expense', amount_cents: 4200, category_id: cat('Dining Out'), payee: 'Dinner at Gilbert St', note: 'My share · split with Jordan' }),
+    swTx({ date: addDays(today, -4), amount_cents: 4200, to_account_id: sw.id, payee: 'Jordan', note: 'Dinner at Gilbert St' }),
+    swTx({ date: addDays(today, -2), kind: 'expense', amount_cents: 2350, account_id: sw.id, category_id: cat('Activity'), payee: 'Alex', note: 'Movie tickets' }),
+  );
   // starting balance chosen so the demo balance looks realistic today (~$1,900)
   let bal = everyday.opening_cents;
   for (const t of db.transactions) bal += effectOn(t, everyday.id);

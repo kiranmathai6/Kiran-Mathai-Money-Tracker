@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { db, today, uid, nowIso, upsert, settings, updateSettings } from '../../store/store';
 import { disablePush, enablePush, pushState, refreshPushState } from '../../store/push';
-import { accountBalance } from '../../lib/ledger';
+import { accountBalance, activeAccounts } from '../../lib/ledger';
 import { centsToInput, money, toCents } from '../../lib/money';
 import { addDays, isValidISODate, displayDate, displayMonth, WEEKDAYS } from '../../lib/dates';
 import { nextOccurrence } from '../../lib/schedule';
@@ -336,7 +336,7 @@ export function GoalSheet({ goal }: { goal?: Goal }) {
             <button
               class="btn sm outline"
               onClick={() => {
-                const accs = db.value.accounts.filter((a) => !a.deleted && !a.archived);
+                const accs = activeAccounts(db.value);
                 const from = accs.find((a) => a.include_in_spendable);
                 const to = accs.find((a) => !a.include_in_spendable && a.id !== from?.id);
                 const pay = db.value.schedules.find((s) => s.is_payday && !s.deleted);

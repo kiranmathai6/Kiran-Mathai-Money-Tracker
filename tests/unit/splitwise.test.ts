@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { acc, makeDB, txn } from './helpers';
+import { divide, equalShare, knownFriends, parseFriends, planSettle, planSplitBill, splitSummary, SPLIT_ACCOUNT_ID, describeSplitTxn } from '../../src/lib/splitwise';
+import { accountBalance, activeAccounts, spendableAccounts } from '../../src/lib/ledger';
+import { everydayExpenses } from '../../src/lib/coach';
+import { safeUntil } from '../../src/lib/planner';
+import type { Txn } from '../../src/lib/types';
+
+const D = '2026-12-15';
+const split = acc({ id: SPLIT_ACCOUNT_ID, name: 'Splitwise', type: 'cash', include_in_spendable: false, opening_cents: -75000 });
+const everyday = acc({ id: 'a1', name: 'Everyday', opening_cents: 100000 });
+let n = 0;
+const rows = (drafts: Partial<Txn>[]) => drafts.map((d) => txn({ id: 't' + n++, date: D, amount_cents: 0, ...d }));
+
+describe('Splitwise', () => {
+  it('parses friend lists', () => {
+    expect(parseFriends('Sam, Priya & alex and Sam')).toEqual(['Sam', 'Priya', 'alex']);
+    expect(parseFriends('  ')).toEqual([]);
+  });
+
+  it('splits amounts without losing a cent', () => {
+    expect(equalShare(10000, 3)).toBe(3333);
+    expect(divide(6667, 2)).toEqual([3334, 3333]);
+    expect(divide(0, 2)).toEqual([0, 0]);
+  });
+
+  it('I paid: my share is spending, the rest is owed to me by each friend', () => {
+    const plan = planSplitBill({ whoPaid: 'me', total: 9000, myShare: 3000, friends: ['Sam', 'Priya'], what: 'Dinner', categoryId: 'c1', date: D, accountId: 'a1' });
+    expect(plan).toHaveLength(3);
+    expect(plan[0]).toMatchObject({ kind: 'expense', amount_cents: 3000, account_id: 'a1', payee: 'Dinner' });
+    expect(plan.slice(1).map((p) => [p.kind, p.to_account_id, p.payee, p.amount_cents])).toEqual([
+      ['transfer', SPLIT_ACCOUNT_ID, 'Sam', 3000],
+      ['transfer', SPLIT_ACCOUNT_ID, 'Priya', 3000],
+    ]);
+  });
+
+  it('a friend paid: only my share is recorded, as owed to them', () => {
+    const plan = planSplitBill({ whoPaid: 'friend', total: 8000, myShare: 4000, friends: ['Sam'], what: 'Movies', categoryId: 'c1', date: D, accountId: 'a1' });
+    expect(plan).toEqual([expect.objectContaining({ kind: 'expense', amount_cents: 4000, account_id: SPLIT_ACCOUNT_ID, payee: 'Sam', note: 'Movies' })]);
+  });
+
+  it('balances per friend, both ways, with the earlier balance kept', () => {
+    const t = rows([
+      ...planSplitBill({ whoPaid: 'me', total: 9000, myShare: 3000, friends: ['Sam', 'Priya'], what: 'Dinner', categoryId: 'c1', date: D, accountId: 'a1' }),
+      ...planSplitBill({ whoPaid: 'friend', total: 8000, myShare: 4000, friends: ['sam'], what: 'Movies', categoryId: 'c1', date: D, accountId: 'a1' }),
+      planSettle({ direction: 'they-paid-me', friend: 'Priya', amount: 3000, date: D, accountId: 'a1' }),
+      planSettle({ direction: 'i-paid-them', friend: '', amount: 25000, date: D, accountId: 'a1' }),
+    ]);
+    const db = makeDB({ accounts: [everyday, split], transactions: t });
+    const s = splitSummary(db);
+    const by = Object.fromEntries(s.friends.map((f) => [f.name, f.cents]));
+    expect(by).toEqual({ 'Earlier balance': -50000, Sam: -1000, Priya: 0 });
+    expect(s.iOwe).toBe(51000);
+    expect(s.owedToMe).toBe(0);
+    expect(s.net).toBe(-51000);
+    expect(accountBalance(db, split)).toBe(-51000); // the account balance is the same number
+    expect(s.friends[s.friends.length - 1].name).toBe('Priya'); // settled friends go last
+    expect(knownFriends(db)).toEqual(expect.arrayContaining(['Sam', 'Priya']));
+    // Everyday: −3000 share −6000 lent +3000 repaid −25000 paid back
+    expect(accountBalance(db, everyday)).toBe(100000 - 3000 - 6000 + 3000 - 25000);
+  });
+
+  it('is never a normal or spendable account, and spending counts only my share', () => {
+    const t = rows([
+      ...planSplitBill({ whoPaid: 'me', total: 9000, myShare: 3000, friends: ['Sam', 'Priya'], what: 'Dinner', categoryId: 'c1', date: D, accountId: 'a1' }),
+      ...planSplitBill({ whoPaid: 'friend', total: 8000, myShare: 4000, friends: ['Sam'], what: 'Movies', categoryId: 'c1', date: D, accountId: 'a1' }),
+    ]);
+    const db = makeDB({ accounts: [everyday, split], transactions: t });
+    expect(activeAccounts(db).map((a) => a.id)).toEqual(['a1']);
+    expect(spendableAccounts(db).map((a) => a.id)).toEqual(['a1']);
+    expect(everydayExpenses(db).reduce((s, x) => s + x.amount_cents, 0)).toBe(7000);
+    // money lent has left the bank: safe-to-spend starts from the real Everyday balance
+    expect(safeUntil(db, D, D).lines[0].cents).toBe(100000 - 9000);
+  });
+
+  it('reads plainly in lists', () => {
+    const [share, lent] = rows(planSplitBill({ whoPaid: 'me', total: 2000, myShare: 1000, friends: ['Sam'], what: 'Lunch', categoryId: 'c1', date: D, accountId: 'a1' }));
+    expect(describeSplitTxn(lent, 'Eating out').title).toBe('Sam owes you');
+    expect(share.payee).toBe('Lunch');
+    const [theirs] = rows(planSplitBill({ whoPaid: 'friend', total: 2000, myShare: 1000, friends: ['Sam'], what: 'Lunch', categoryId: 'c1', date: D, accountId: 'a1' }));
+    expect(describeSplitTxn(theirs, 'Eating out')).toEqual({ title: 'Lunch', sub: 'Sam paid · your share · Eating out' });
+    const [back] = rows([planSettle({ direction: 'they-paid-me', friend: 'Sam', amount: 1000, date: D, accountId: 'a1' })]);
+    expect(describeSplitTxn(back, '').title).toBe('Sam paid you back');
+    const [mine] = rows([planSettle({ direction: 'i-paid-them', friend: 'Sam', amount: 1000, date: D, accountId: 'a1' })]);
+    expect(describeSplitTxn(mine, '').title).toBe('Paid Sam back');
+  });
+
+  it('is empty without the account', () => {
+    expect(splitSummary(makeDB({ accounts: [everyday] })).friends).toEqual([]);
+  });
+});

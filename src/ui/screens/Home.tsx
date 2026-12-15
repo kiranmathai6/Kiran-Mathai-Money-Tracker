@@ -13,6 +13,7 @@ import { Amount, Avatar, Bar } from '../components';
 import { catOf, go, openSheet, txnVisual } from '../state';
 import { confirmAllPending, projectedToTxn } from '../actions';
 import type { Insight } from '../../lib/insights';
+import { SplitCard } from './Splitwise';
 
 function greeting() {
   const h = Number(new Intl.DateTimeFormat('en-AU', { hour: 'numeric', hour12: false, timeZone: 'Australia/Adelaide' }).format(new Date()));
@@ -258,6 +259,7 @@ export function Home() {
             </div>
           )}
           <WeekPlanCard />
+          <SplitCard />
           <ComingUp />
           {insights.length > 0 && (
             <div>

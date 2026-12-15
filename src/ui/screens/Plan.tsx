@@ -11,6 +11,7 @@ import { Avatar, Bar, Empty, Ring, Seg } from '../components';
 import { catOf, go, openSheet, route, txnVisual } from '../state';
 import { SyncButton } from './Home';
 import { TxnRow } from './Activity';
+import { SplitwiseTab } from './Splitwise';
 import { projectedToTxn } from '../actions';
 import type { Loan, Schedule } from '../../lib/types';
 import { nowIso, uid } from '../../store/store';
@@ -19,7 +20,7 @@ function newDebt(name: string): Loan {
   return { id: uid(), name, mode: 'fixed', total_cents: 0, prior_paid_cents: 0, prior_paid_date: null, balance_cents: 0, balance_date: today.value, annual_rate: 0, repayment_cents: 0, repayment_freq: 'monthly', schedule_id: null, archived: false, updated_at: nowIso(), deleted: false };
 }
 
-type PlanTab = 'calendar' | 'schedules' | 'money' | 'budgets' | 'goals' | 'loans';
+type PlanTab = 'calendar' | 'schedules' | 'money' | 'budgets' | 'goals' | 'loans' | 'split';
 
 export const SCHEDULE_PRESETS: { label: string; icon: string; preset: Partial<Schedule> }[] = [
   { label: 'Salary / pay', icon: 'briefcase', preset: { tag: 'salary', kind: 'income', name: 'Salary', freq: 'weekly', amount_varies: true, auto_confirm: false, is_payday: true } },
@@ -401,8 +402,11 @@ function Loans() {
         <button class="btn soft block" onClick={() => openSheet({ type: 'loan-fixed' })}>
           <Icon name="plus" size={16} /> Loan with a set amount to repay
         </button>
-        <button class="btn soft block" onClick={() => openSheet({ type: 'loan-fixed', flexible: true, loan: newDebt('Splitwise') })}>
-          <Icon name="users" size={16} /> Money I owe (Splitwise)
+        <button class="btn soft block" onClick={() => openSheet({ type: 'loan-fixed', flexible: true, loan: newDebt('') })}>
+          <Icon name="plus" size={16} /> Money I owe, paid off whenever I can
+        </button>
+        <button class="btn soft block" onClick={() => go('#/plan?tab=split')}>
+          <Icon name="users" size={16} /> Shared bills with friends (Splitwise)
         </button>
         <button class="btn soft block" onClick={() => openSheet({ type: 'loan' })}>
           <Icon name="plus" size={16} /> Loan with interest
@@ -433,6 +437,7 @@ export function Plan() {
             { value: 'budgets', label: 'Budgets' },
             { value: 'goals', label: 'Savings' },
             { value: 'loans', label: 'Loans' },
+            { value: 'split', label: 'Splitwise' },
           ]}
         />
       </div>
@@ -442,6 +447,7 @@ export function Plan() {
       {tab === 'budgets' && <Budgets />}
       {tab === 'goals' && <Goals />}
       {tab === 'loans' && <Loans />}
+      {tab === 'split' && <SplitwiseTab />}
     </div>
   );
 }

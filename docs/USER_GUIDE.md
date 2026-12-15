@@ -32,10 +32,20 @@ savings transfer, never as spending.
 payment. Monthly repayments are recorded automatically and stop by themselves when it's repaid. Paid extra? Tap
 **Extra repayment** and watch the finish date move closer.
 
-## Money you owe friends (Splitwise)
-**Plan → Loans → Money I owe (Splitwise).** Enter the total you owe and choose **Whenever I can** — there's no fixed
-repayment. Each time you pay some back, tap **Record a payment**; the card shows what's left, how far you are, and
-how much a week would clear it in 4 or 8 weeks. Owe more later? Tap **Edit** and change the total.
+## Splitwise — shared bills with friends
+Works both ways, like the Splitwise app. Find it on **Home** (the Splitwise card) and **Plan → Splitwise**.
+- **Split a bill → I paid**: enter the total, who you split with (type names, or tap a friend) and how to split
+  (equally, or "My share is…"). Only your share counts as your spending; the rest is money friends owe you.
+  Adding a normal expense? Tap **Shared with friends? Split this bill** on the Add form.
+- **Split a bill → A friend paid**: your share counts as your spending and is added to what you owe them.
+- **Settle up**: tap a friend (or **Settle up**) when they pay you back or you pay them. The amount is filled in.
+- The card shows "You're owed…" or "You owe…", per friend. Splitwise money is never counted in safe to spend.
+  What you owed before the new Splitwise shows as **Earlier balance**.
+
+## Money you owe (paid off whenever you can)
+**Plan → Loans → Money I owe, paid off whenever I can.** Enter the total and choose **Whenever I can** — there's no
+fixed repayment. Each time you pay some back, tap **Record a payment**; the card shows what's left and how much a week
+would clear it in 4 or 8 weeks. Owe more later? Tap **Edit** and change the total.
 
 ## Saving for a trip
 **Plan → Savings → Plan a trip.** Enter how much you need; the date starts at the end of this month (change it if

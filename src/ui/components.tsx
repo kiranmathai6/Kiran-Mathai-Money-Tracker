@@ -102,7 +102,14 @@ export function ToggleRow({ title, sub, checked, onChange }: { title: string; su
 
 export function Seg<T extends string>({ options, value, onChange, scroll }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; scroll?: boolean }) {
   return (
-    <div class={'seg' + (scroll ? ' scroll' : '')} role="tablist">
+    <div
+      class={'seg' + (scroll ? ' scroll' : '')}
+      role="tablist"
+      ref={(el) => {
+        // keep the chosen tab visible when the bar scrolls sideways
+        if (scroll && el) requestAnimationFrame(() => (el.querySelector('.on') as HTMLElement | null)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+      }}
+    >
       {options.map((o) => (
         <button key={o.value} role="tab" aria-selected={o.value === value} class={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)}>
           {o.label}

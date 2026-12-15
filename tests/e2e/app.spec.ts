@@ -33,7 +33,7 @@ test('first-run setup → safe to spend, schedules, add an expense', async ({ pa
 
   // add an expense through the + button
   await page.getByRole('button', { name: 'Add transaction' }).first().click();
-  await page.getByRole('textbox', { name: 'Amount' }).fill('42.50');
+  await page.getByRole('textbox', { name: 'Amount', exact: true }).fill('42.50');
   await page.getByPlaceholder('e.g. Woolworths').fill('Woolworths');
   await page.getByRole('button', { name: 'Add expense' }).click();
   await expect(page.locator('.hero-pill').first()).toContainText('$1,057.50');
@@ -133,7 +133,7 @@ test('payday prompt, fixed loan tracker and joint savings', async ({ page }) => 
   await expect(loan).toContainText('last $300.00');
   // an extra repayment shortens it
   await page.getByRole('button', { name: 'Extra repayment' }).click();
-  await page.getByRole('textbox', { name: 'Amount' }).fill('600');
+  await page.getByRole('textbox', { name: 'Amount', exact: true }).fill('600');
   await expect(page.getByText('1 repayment sooner')).toBeVisible();
   await page.getByRole('button', { name: 'Record repayment' }).click();
   await expect(loan).toContainText('$3,900.00');
@@ -152,7 +152,7 @@ test('payday prompt, fixed loan tracker and joint savings', async ({ page }) => 
 test('a mistaken entry can be deleted (with confirmation) and restored', async ({ page }) => {
   await onboard(page);
   await page.getByRole('button', { name: 'Add transaction' }).first().click();
-  await page.getByRole('textbox', { name: 'Amount' }).fill('99');
+  await page.getByRole('textbox', { name: 'Amount', exact: true }).fill('99');
   await page.getByPlaceholder('e.g. Woolworths').fill('Typo shop');
   await page.getByRole('button', { name: 'Add expense' }).click();
   await expect(page.locator('.hero-pill').first()).toContainText('$1,001.00');
@@ -173,11 +173,12 @@ test('a mistaken entry can be deleted (with confirmation) and restored', async (
   await expect(page.locator('.lrow', { hasText: 'Typo shop' })).toBeVisible();
 });
 
-test('a pay-when-I-can debt (Splitwise) and a trip goal', async ({ page }) => {
+test('a pay-when-I-can debt and a trip goal', async ({ page }) => {
   await onboard(page);
   await page.goto('./#/plan?tab=loans');
   await page.getByRole('button', { name: /Money I owe/ }).click();
   await expect(page.getByRole('tab', { name: 'Whenever I can', selected: true })).toBeVisible();
+  await page.getByPlaceholder('e.g. Money from a friend').fill('Splitwise');
   await expect(page.getByText('Regular repayment')).toHaveCount(0);
   await page.locator('input.input.num').first().fill('300');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -185,7 +186,7 @@ test('a pay-when-I-can debt (Splitwise) and a trip goal', async ({ page }) => {
   await expect(card).toContainText('$300.00');
   await expect(card).toContainText('Clear in 4 weeks');
   await card.getByRole('button', { name: 'Record a payment' }).click();
-  await page.getByRole('textbox', { name: 'Amount' }).fill('120');
+  await page.getByRole('textbox', { name: 'Amount', exact: true }).fill('120');
   await expect(page.getByText('$180.00 left after this')).toBeVisible();
   await page.getByRole('button', { name: 'Record repayment' }).click();
   await expect(card).toContainText('$180.00');
@@ -199,6 +200,65 @@ test('a pay-when-I-can debt (Splitwise) and a trip goal', async ({ page }) => {
   await page.locator('input.input.num').first().fill('600');
   await page.getByRole('button', { name: 'Save goal' }).or(page.getByRole('button', { name: 'Save', exact: true })).first().click();
   await expect(page.locator('.lrow', { hasText: 'Trip' })).toBeVisible();
+});
+
+test('Splitwise both ways: I paid, a friend paid, settle up', async ({ page }) => {
+  await onboard(page);
+  const pill = page.locator('.hero-pill').first();
+  await expect(pill).toContainText('$1,100.00');
+  await expect(page.locator('.split-card')).toHaveCount(0); // not shown until it's used
+
+  // I paid $90 for dinner with Sam, split equally — from the normal "Add" form
+  await page.getByRole('button', { name: 'Add transaction' }).first().click();
+  await page.getByRole('textbox', { name: 'Amount', exact: true }).fill('90');
+  await page.getByPlaceholder('e.g. Woolworths').fill('Dinner');
+  await page.getByRole('button', { name: /Split this bill/ }).click();
+  await expect(page.locator('#split-total')).toHaveValue('90.00');
+  await page.getByLabel('Friends to split with').fill('Sam');
+  await expect(page.locator('.split-summary')).toContainText('Sam will owe you $45.00');
+  await page.getByRole('button', { name: 'Save split' }).click();
+  const card = page.locator('.split-card');
+  await expect(card).toContainText("You're owed $45.00");
+  await expect(card).toContainText('Sam');
+  await expect(pill).toContainText('$1,010.00'); // the whole $90 left the bank
+
+  // Priya paid $60 for the movies; my share is half
+  await card.getByRole('button', { name: 'Split a bill' }).click();
+  await page.getByRole('tab', { name: 'A friend paid' }).click();
+  await page.locator('#split-total').fill('60');
+  await page.getByPlaceholder('e.g. Dinner, groceries, Uber').fill('Movies');
+  await page.getByLabel('Friend who paid').fill('Priya');
+  await expect(page.locator('.split-summary')).toContainText("You'll owe Priya $30.00");
+  await page.getByRole('button', { name: 'Save split' }).click();
+  await expect(card).toContainText("You're owed $15.00");
+  await expect(card).toContainText('Owed to you $45.00 · you owe $30.00');
+  await expect(pill).toContainText('$1,010.00'); // nothing left the bank
+
+  // Sam pays me back in full (tap Sam → amount is filled in)
+  await card.getByRole('button', { name: /^Sam: owes you \$45\.00/ }).click();
+  await expect(page.getByRole('tab', { name: 'They paid me', selected: true })).toBeVisible();
+  await expect(page.locator('#settle-amount')).toHaveValue('45.00');
+  await expect(page.locator('.split-summary')).toContainText('All settled with Sam');
+  await page.getByRole('button', { name: 'Record payment' }).click();
+  await expect(card).toContainText('You owe $30.00');
+  await expect(pill).toContainText('$1,055.00');
+
+  // I pay Priya back
+  await card.getByRole('button', { name: 'Settle up', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'I paid them', selected: true })).toBeVisible();
+  await expect(page.locator('#settle-amount')).toHaveValue('30.00');
+  await page.getByRole('button', { name: 'Record payment' }).click();
+  await expect(card).toContainText('All settled up');
+  await expect(pill).toContainText('$1,025.00');
+
+  // the Splitwise tab lists friends and history; Splitwise never shows as a normal account
+  await page.goto('./#/plan?tab=split');
+  await expect(page.getByRole('tab', { name: 'Splitwise', selected: true })).toBeInViewport();
+  await expect(page.getByText('Paid Priya back')).toBeVisible();
+  await expect(page.getByText('Sam paid you back')).toBeVisible();
+  await expect(page.getByText('Priya paid · your share')).toBeVisible();
+  await page.goto('./#/more');
+  await expect(page.locator('.lrow', { hasText: 'Splitwise' })).toHaveCount(0);
 });
 
 test('hidden records from the old app are erased from the device when it opens', async ({ page }) => {
