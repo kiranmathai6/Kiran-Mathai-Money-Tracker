@@ -226,7 +226,7 @@ test('Splitwise both ways: I paid, a friend paid, settle up', async ({ page }) =
   await card.getByRole('button', { name: 'Split a bill' }).click();
   await page.getByRole('tab', { name: 'A friend paid' }).click();
   await page.locator('#split-total').fill('60');
-  await page.getByPlaceholder('e.g. Dinner, groceries, Uber').fill('Movies');
+  await page.getByPlaceholder('e.g. Dinner, trip').fill('Movies');
   await page.getByLabel('Friend who paid').fill('Priya');
   await expect(page.locator('.split-summary')).toContainText("You'll owe Priya $30.00");
   await page.getByRole('button', { name: 'Save split' }).click();
@@ -256,9 +256,38 @@ test('Splitwise both ways: I paid, a friend paid, settle up', async ({ page }) =
   await expect(page.getByRole('tab', { name: 'Splitwise', selected: true })).toBeInViewport();
   await expect(page.getByText('Paid Priya back')).toBeVisible();
   await expect(page.getByText('Sam paid you back')).toBeVisible();
-  await expect(page.getByText('Priya paid · your share')).toBeVisible();
+  await expect(page.locator('.split-item', { hasText: 'Movies' })).toContainText('You owe Priya');
+  await expect(page.locator('.split-item', { hasText: 'Movies' })).toContainText('Settled');
   await page.goto('./#/more');
   await expect(page.locator('.lrow', { hasText: 'Splitwise' })).toHaveCount(0);
+});
+
+test('Splitwise: mark each split of a trip as paid (or undo)', async ({ page }) => {
+  await onboard(page);
+  const pill = page.locator('.hero-pill').first();
+  await page.goto('./#/plan?tab=split');
+  await page.getByRole('button', { name: 'Split a bill' }).click();
+  await page.locator('#split-total').fill('300');
+  await page.getByPlaceholder('e.g. Dinner, trip').fill('Trip');
+  await page.getByLabel('Category for your share').selectOption({ label: 'Travel' });
+  await page.getByLabel('Friends to split with').fill('Sam, Priya');
+  await page.getByRole('button', { name: 'Save split' }).click();
+  await expect(page.getByText('2 not paid yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Mark Trip as paid by Sam' }).click();
+  await expect(page.getByText('1 not paid yet')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Trip: paid. Tap to mark as not paid' })).toBeVisible();
+  // undo by tapping "Paid"
+  await page.getByRole('button', { name: 'Trip: paid. Tap to mark as not paid' }).click();
+  await expect(page.getByText('2 not paid yet')).toBeVisible();
+  // both paid
+  await page.getByRole('button', { name: 'Mark Trip as paid by Sam' }).click();
+  await page.getByRole('button', { name: 'Mark Trip as paid by Priya' }).click();
+  await expect(page.getByText('not paid yet')).toHaveCount(0);
+  await expect(page.locator('.split-card').first()).toContainText('All settled up');
+  // the Home box says how many are still to be paid
+  await page.goto('./#/home');
+  await expect(page.locator('.split-home')).toContainText('All settled up');
+  await expect(pill).toContainText('$1,000.00'); // 1100 − 300 trip + 100 + 100 paid back
 });
 
 test('hidden records from the old app are erased from the device when it opens', async ({ page }) => {

@@ -126,9 +126,29 @@ export function SplitBillSheet({ preset, whoPaid: startWho, friend }: { preset?:
       </div>
       <MoneyInput big value={amount} onInput={setAmount} autoFocus={!preset?.total} id="split-total" />
       <div class="fields">
-        <Field label="What for">
-          <input class="input" value={what} placeholder="e.g. Dinner, groceries, Uber" onInput={(e) => onWhat(e.currentTarget.value)} autoComplete="off" />
-        </Field>
+        <div class="fields-2">
+          <Field label="What for">
+            <input class="input" value={what} placeholder="e.g. Dinner, trip" onInput={(e) => onWhat(e.currentTarget.value)} autoComplete="off" />
+          </Field>
+          <Field label="Category">
+            <select
+              class="input"
+              aria-label="Category for your share"
+              value={catId ?? ''}
+              onChange={(e) => {
+                setCatId(e.currentTarget.value || null);
+                setCatTouched(true);
+              }}
+            >
+              <option value="">Choose…</option>
+              {cats.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
         <Field label={who === 'me' ? 'Split with' : 'Who paid?'} hint={who === 'me' ? 'Type names separated by commas, or tap a friend.' : undefined}>
           <input class="input" value={friendsText} placeholder={who === 'me' ? 'e.g. Sam, Priya' : 'e.g. Sam'} onInput={(e) => setFriendsText(e.currentTarget.value)} autoComplete="off" aria-label={who === 'me' ? 'Friends to split with' : 'Friend who paid'} />
           {known.length > 0 && (
@@ -201,25 +221,6 @@ export function SplitBillSheet({ preset, whoPaid: startWho, friend }: { preset?:
               {who === 'me' && owedToMe > 0 ? ' The rest is money you get back, not spending.' : ''}
             </div>
           </div>
-        )}
-        {myShare > 0 && (
-          <Field label="Category for your share">
-            <select
-              class="input"
-              value={catId ?? ''}
-              onChange={(e) => {
-                setCatId(e.currentTarget.value || null);
-                setCatTouched(true);
-              }}
-            >
-              <option value="">Choose…</option>
-              {cats.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </Field>
         )}
         <Field label="Date">
           <DatePick value={date} onChange={setDate} />

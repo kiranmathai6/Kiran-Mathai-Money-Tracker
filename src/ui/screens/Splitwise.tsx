@@ -2,7 +2,9 @@
 import { db } from '../../store/store';
 import { money } from '../../lib/money';
 import { relativeDay } from '../../lib/dates';
-import { splitAccount, splitSummary, SPLIT_COLOR, type FriendBalance } from '../../lib/splitwise';
+import { useState } from 'preact/hooks';
+import { isSplitCharge, splitAccount, splitItems, splitSummary, SPLIT_COLOR, type FriendBalance, type SplitItem } from '../../lib/splitwise';
+import { markSplitPaid, unmarkSplitPaid } from '../actions';
 import { today } from '../../store/store';
 import { Avatar } from '../components';
 import { Icon } from '../icons';
@@ -54,6 +56,7 @@ export function SplitCard() {
   const s = splitSummary(d);
   const h = headline(s.net);
   const top = s.friends.find((f) => f.cents !== 0);
+  const unpaid = splitItems(d).filter((i) => i.status === 'open').length;
   const fig = { fontWeight: 800, fontSize: 17 };
   const lab = { fontSize: 12, fontWeight: 700 };
   return (
@@ -81,6 +84,7 @@ export function SplitCard() {
       <div class="muted split-line">
         <b class={'split-net-line ' + h.cls}>{h.text}</b>
         {top && top.key ? ` · ${top.name} ${top.cents > 0 ? 'owes you' : 'you owe'} ${money(Math.abs(top.cents))}` : ''}
+        {unpaid > 0 ? ` · ${unpaid} not paid yet` : ''}
       </div>
       <div class="btn-row" style={{ marginTop: 12 }}>
         <button class="btn sm primary" onClick={() => openSheet({ type: 'split' })}>
@@ -94,12 +98,53 @@ export function SplitCard() {
   );
 }
 
+/** One split, with whether it has been paid back. */
+function SplitItemRow({ it }: { it: SplitItem }) {
+  const t = today.value;
+  const who = it.friend || 'A friend';
+  const line = it.owesMe ? `${who} owes you` : `You owe ${it.friend || 'a friend'}`;
+  const done = it.status !== 'open';
+  return (
+    <div class={'lrow split-item' + (done ? ' done' : '')}>
+      <button class="split-item-main" onClick={() => openSheet({ type: 'txn', txn: it.entry })} aria-label={`${it.what}: ${line} ${money(it.cents)}. Edit`}>
+        <Avatar icon={done ? 'check' : 'users'} color={done ? '#94A3B8' : it.owesMe ? '#2F8A69' : '#C9545B'} size="sm" />
+        <div class="grow" style={{ minWidth: 0 }}>
+          <div class="t1">{it.what}</div>
+          <div class="t2">
+            {line} · {relativeDay(it.entry.date, t)}
+          </div>
+        </div>
+      </button>
+      <div style={{ textAlign: 'right' }}>
+        <div class={'amt ' + (done ? '' : it.owesMe ? 'in' : 'out')} style={{ fontWeight: 800, textDecoration: done ? 'line-through' : undefined }}>
+          {money(it.cents)}
+        </div>
+        {it.status === 'paid' ? (
+          <button class="badge in split-paid" onClick={() => unmarkSplitPaid(it)} aria-label={`${it.what}: paid. Tap to mark as not paid`}>
+            <Icon name="check" size={11} /> Paid
+          </button>
+        ) : it.status === 'settled' ? (
+          <span class="badge in">Settled</span>
+        ) : (
+          <button class="btn sm outline split-mark" onClick={() => markSplitPaid(it)} aria-label={`Mark ${it.what} as paid${it.owesMe ? ` by ${who}` : ''}`}>
+            {it.owesMe ? 'They paid' : 'I paid'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Plan → Splitwise tab. */
 export function SplitwiseTab() {
   const d = db.value;
   const s = splitSummary(d);
   const h = headline(s.net);
   const started = !!splitAccount(d);
+  const items = splitItems(d);
+  const open = items.filter((i) => i.status === 'open').length;
+  const payments = s.entries.filter((t) => !isSplitCharge(t));
+  const [showAll, setShowAll] = useState(false);
   return (
     <div class="stack">
       <section class="card split-card">
@@ -140,12 +185,32 @@ export function SplitwiseTab() {
           ))}
         </section>
       )}
-      {s.entries.length > 0 && (
+      {items.length > 0 && (
         <section class="card flush split-list">
           <div class="card-h">
-            <h2>Recent</h2>
+            <h2>Splits</h2>
+            {open > 0 && (
+              <span class="badge pending">
+                {open} not paid yet
+              </span>
+            )}
           </div>
-          {s.entries.slice(0, 30).map((t) => (
+          {items.slice(0, showAll ? undefined : 15).map((it) => (
+            <SplitItemRow it={it} key={it.entry.id} />
+          ))}
+          {items.length > 15 && (
+            <button class="link" style={{ margin: '6px 18px 14px' }} onClick={() => setShowAll(!showAll)}>
+              {showAll ? 'Show less' : `Show all ${items.length}`}
+            </button>
+          )}
+        </section>
+      )}
+      {payments.length > 0 && (
+        <section class="card flush split-list">
+          <div class="card-h">
+            <h2>Payments</h2>
+          </div>
+          {payments.slice(0, 20).map((t) => (
             <TxnRow t={t} showDate key={t.id} />
           ))}
         </section>
